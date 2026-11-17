@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
+from typing import Literal
 
 import polars as pl
 from xlsxwriter import Workbook
@@ -49,6 +50,10 @@ DERIVED_COLUMNS = ["gene_id", "gene_description", "rule", "module", "group"]
 # Joins a derived row's several rules, modules, Groups or descriptions; rule
 # names contain commas.
 LIST_SEPARATOR = " | "
+
+# How Gene Abundance aggregates over a rule's genes in each sample.
+Abundance = Literal["mean", "sum"]
+ABUNDANCES = ("mean", "sum")
 
 SUMMARIZE_SHEETS_DIR = Path(__file__).parent / "data/summarize_sheets"
 # Built-in topic Summarize Sheets by their --topics names, in distill's order.
@@ -258,19 +263,29 @@ def count_derived(frames: list[pl.DataFrame], hits: Hits) -> pl.DataFrame | None
 
 
 def summarize_sheet(
-    compiled: CompiledRules, hits: Hits, name: str
+    compiled: CompiledRules, hits: Hits, name: str, abundance: Abundance = "mean"
 ) -> pl.DataFrame | None:
     """One row per rule, in sheet order: the label, the Group (as GROUP_COLUMN)
     and the SUMMARY_COLUMNS the sheet has in COLUMN_ORDER, `name` (as
-    SHEET_COLUMN), then one Gene Count column per genome.
+    SHEET_COLUMN), then one Gene Count column per genome. With a mapping file,
+    then one `<abundance>_abundance_<sample>` Gene Abundance column per sample.
     Rules left out by `include_when` are absent; None if no rule is left."""
     label, group = compiled.label_col, compiled.group_col
     dfs = hits.evaluate(compiled, "gene")
     if not dfs:
         return None
-    counts = pl.concat(dfs.values()).pivot(
-        on="genome", index=label, values="gene_count"
-    )
+    rules = pl.concat(dfs.values())
+    counts = rules.select(label, pl.col("gene_count").struct.unnest())
+    if "abundance" in rules.columns:
+        columns = {f"{abundance}_abundance_{s}": s for s in hits.samples}
+        sums = [
+            pl.col("abundance").struct.field(s).alias(c) for c, s in columns.items()
+        ]
+        if abundance == "mean":
+            genes = pl.lit(rules["gene_count"].struct.unnest().sum_horizontal())
+            # A rule that holds for no gene gets 0, not NaN.
+            sums = [pl.when(genes > 0).then(s / genes).otherwise(0.0) for s in sums]
+        counts = counts.with_columns(rules.select(*sums))
     kept = {
         GROUP_COLUMN: pl.col(group),
         **{c: pl.col(c) for c in SUMMARY_COLUMNS if c in compiled.df.columns},
@@ -287,17 +302,21 @@ def summarize_sheet(
 
 
 def summarize(
-    collections: dict[str, dict[str, CompiledRules]], hits: Hits
+    collections: dict[str, dict[str, CompiledRules]],
+    hits: Hits,
+    abundance: Abundance = "mean",
 ) -> dict[str, pl.DataFrame | None]:
     """Each Summary Collection's table: the `summarize_sheet` rows of its
-    sheets (by worksheet name), one sheet after another. The label column keeps the sheets' name,
-    or is `name` when they disagree. None when no rule is left."""
+    sheets (by worksheet name), one sheet after another. The label column keeps
+    the sheets' name, or is `name` when they disagree. None when no rule is
+    left. `abundance` picks how Gene Abundance aggregates, when Hits was loaded
+    with a mapping file."""
     tables = {}
     for name, sheets in collections.items():
         frames = [
             df
             for n, c in sheets.items()
-            if (df := summarize_sheet(c, hits, n)) is not None
+            if (df := summarize_sheet(c, hits, n, abundance)) is not None
         ]
         if len({df.columns[0] for df in frames}) > 1:
             frames = [df.rename({df.columns[0]: "name"}) for df in frames]
