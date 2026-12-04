@@ -34,7 +34,7 @@
 	RhodopsinAllTypes	Bac_rhodopsin
 	Bacteriorhodopsin	K04641
 
-	CO2fixation	@Calvin | @ReductiveCitricAcid |@HydroxypropionateHydroxybutylate| @HydroxypropionateHydroxybutylate| @DicarboxylateHydroxybutyrate | @ReductiveAcetylCoAWoodLjungdahl | @ReductiveGlycinePathway
+	CO2fixation	@Calvin | @ReductiveCitricAcid |@HydroxypropionateHydroxybutylate| @3Hydroxypropionate | @DicarboxylateHydroxybutyrate | @ReductiveAcetylCoAWoodLjungdahl | @ReductiveGlycinePathway
 	Calvin	@RibuloseBisphosphateCarboxylase&@CalvinCycle50p
 	CalvinCycle50p	percent(50, @CalvinCycle)
 	CalvinCycle	K00927|EC:2.7.2.3, K05298|EC:1.2.1.13, K00150|EC:1.2.1.59, K00134|EC:1.2.1.12, K01623|EC:4.1.2.13, K01624|EC:4.1.2.13, K03841|EC:3.1.3.11, K02446|EC:3.1.3.11, K11532|EC:3.1.3.11, K01086|EC:3.1.3.11, K04041|EC:3.1.3.11, K00615|EC:2.2.1.1, K01100|EC:3.1.3.37, K01807|EC:5.3.1.6, K01808|EC:5.3.1.6, K00855|EC:2.7.1.19
