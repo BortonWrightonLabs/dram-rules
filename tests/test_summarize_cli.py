@@ -568,6 +568,26 @@ def test_mapping_adds_gene_abundance_to_summaries(tmp_path, args, column, expect
     assert book["a"].columns[-1] == column
 
 
+@pytest.mark.parametrize(
+    "args, column, expected",
+    [
+        ([], "mean_abundance_S1", [7 / 3, 2.5]),
+        (["--abundance", "sum"], "sum_abundance_S1", [7.0, 5.0]),
+    ],
+)
+def test_mapping_adds_gene_abundance_to_derived_summaries(
+    tmp_path, args, column, expected
+):
+    # The ecosystem summaries are Derived Summarize Sheets, like this one.
+    viz = write(tmp_path, "viz.tsv", VIZ_SHEET)
+    mapping = write(tmp_path, "m.tsv", MAPPING)
+    out = run(tmp_path, *CUSTOM_ONLY, "--viz_custom", viz, "-m", mapping, *args)
+    df = pl.read_csv(out / "custom_derived_summary.tsv", separator="\t")
+    assert df["gene_id"].to_list() == ["K00399", "Cyc2_repCluster1"]
+    assert df.columns[-1] == column
+    assert df[column].to_list() == pytest.approx(expected)
+
+
 def test_abundance_without_mapping_changes_nothing(tmp_path):
     sheet = write(tmp_path, "a.tsv", SHEET)
     out = run(tmp_path, *CUSTOM_ONLY, "--sum_custom", sheet)

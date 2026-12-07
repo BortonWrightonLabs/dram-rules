@@ -402,7 +402,7 @@ def main(
             abundance,
         )
         derived_summaries = {
-            name: make_summarize.count_derived(frames, hits)
+            name: make_summarize.count_derived(frames, hits, abundance)
             for name, frames in derived_frames.items()
         }
 
