@@ -588,6 +588,27 @@ def test_mapping_adds_gene_abundance_to_derived_summaries(
     assert df[column].to_list() == pytest.approx(expected)
 
 
+def test_card_and_rgi_hits_match_antibiotic_resistance_rules(tmp_path):
+    # Real CARD MMseqs2 and RGI values; rules name ARO numbers and gene families.
+    annotations = (
+        "query_id\tinput_fasta\tcard_description\trgi_aro\trgi_amr_gene_family\n"
+        "bin1_1\tbin1\tgb|AAF86697.1|ARO:3001817|ACC-3 [Hafnia alvei] Partial\t\t\n"
+        "bin1_2\tbin1\t\t3002972\tglycopeptide resistance gene cluster; vanT\n"
+        "bin2_1\tbin2\t\t\t\n"
+    )
+    sheet = (
+        "gene_id\ttopic_ecosystem\n3001817\tAMR\n3002972\tAMR\n"
+        "`glycopeptide resistance gene cluster`\tAMR\nvanT\tAMR\n"
+    )
+    df = summarize(tmp_path, sheet, annotations=annotations)
+    assert {k: v["bin1"] for k, v in counts(df).items()} == {
+        "3001817": 1,
+        "3002972": 1,
+        "`glycopeptide resistance gene cluster`": 1,
+        "vanT": 1,
+    }
+
+
 def test_abundance_without_mapping_changes_nothing(tmp_path):
     sheet = write(tmp_path, "a.tsv", SHEET)
     out = run(tmp_path, *CUSTOM_ONLY, "--sum_custom", sheet)
