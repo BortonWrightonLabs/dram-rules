@@ -51,13 +51,17 @@
 	SuccinylCoASyntetase	K01902|K01903|EC:6.2.1.5
 	AconitateHydratase	K01681|K01682|EC:4.2.1.3
 	IsocitrateDehydrogenase	K00031|K00030|EC:1.1.1.42|EC:1.1.1.41
-	HydroxypropionateHydroxybutylate	percent(50, @HydroxypropionateHydroxybutylateCycle)
-	HydroxypropionateHydroxybutylateCycle	K01964 | [EC:6.4.1.2 & EC:6.4.1.3],K15037,K15036 | [EC:6.4.1.2 & EC:6.4.1.3],K15017 | EC:1.2.1.75,K15039 | EC:1.1.1.298,K15018 | EC:6.2.1.36,K15019 | EC:4.2.1.116,K15020 | EC:1.3.1.84,K05606 | EC:5.1.99.1,K01848 | EC:5.4.99.2,K01849 | EC:5.4.99.2,K15038 | EC:1.2.1.76,K14465 | EC:1.1.1.-,K14466 | EC:6.2.1.40,K18861 | EC:6.2.1.40,K14534 | [EC:4.2.1.120 & EC:5.3.3.3,K15016] | [EC:4.2.1.17 & EC:1.1.1.35],K00626 | EC:2.3.1.9
-	DicarboxylateHydroxybutyrate	percent(50, @DicarboxylateHydroxybutyrateCycle)
-	DicarboxylateHydroxybutyrateCycle	K00169 | EC:1.2.7.1,K00170 | EC:1.2.7.1,K00171 | EC:1.2.7.1,K00172 | EC:1.2.7.1,K01007 | EC:2.7.9.2,K01595 | EC:4.1.1.31,K00024 | EC:1.1.1.37,K01676 | EC:4.2.1.2,K01677 | EC:4.2.1.2,K01678 | EC:4.2.1.2,K00239 | [EC:1.3.5.1 & EC:1.3.5.4],K00240 | [EC:1.3.5.1 & EC:1.3.5.4,K00241] | [EC:1.3.5.1 & EC:1.3.5.4],K18860 | [EC:1.3.5.1 & EC:1.3.5.4],K01902 | EC:6.2.1.5,K01903 | EC:6.2.1.5,K15038 | EC:1.2.1.76,K15017 | EC:1.2.1.76,K14465 | EC:1.1.1.-,K14467 | EC:6.2.1.40,K18861 | EC:6.2.1.40,K14534 | EC:4.2.1.120,K15016 | [EC:4.2.1.17 & EC:1.1.1.35],K00626 | EC:2.3.1.9
-	3Hydroxypropionate	@MalylCoA_SCitramalylCoALyase & @3HydroxypropionateCycle50p
-	3HydroxypropionateCycle50p	percent(50, @3HydroxypropionateCycle)
-	3HydroxypropionateCycle	K14449 | EC:4.2.1.148,K14470 | EC:5.4.1.3,K09709 | EC:4.2.1.153
+	DicarboxylateHydroxybutyrate	@DC_HB_core & percent(75, @DC_HB_steps) & not(percent(50, @HPHB_genes))
+	DC_HB_core	K01595 & (K01676 | ([K01677 & K01678]|EC:4.2.1.2)) & (K14467 | K18861 | K25774|EC:6.2.1.40) & [K14534|EC:4.2.1.120] &  ([K15038 | EC:1.2.1.76] | [K15017 | EC:1.2.1.76])
+	DC_HB_steps	(K00169  & K00170  & K00171  & K00172 ),[K01007 | EC:2.7.9.2],[K01595 | EC:4.1.1.31], [K00024 | EC:1.1.1.37], ([K01676 | EC:4.2.1.2]| ([K01677 | EC:4.2.1.2] & [K01678 | EC:4.2.1.2])),([K00239 | [EC:1.3.5.1 & EC:1.3.5.4]] & [K00240 | [EC:1.3.5.1 & EC:1.3.5.4]]), ([K01902 | EC:6.2.1.5] & [K01903 | EC:6.2.1.5]), ([K15038 | EC:1.2.1.76] | [K15017 | EC:1.2.1.76]), K14465,([K14467 | EC:6.2.1.40] | [K18861 | EC:6.2.1.40]| [K25774| EC:6.2.1.40]), [K14534 | EC:4.2.1.120],[K15016 | [EC:4.2.1.17 & EC:1.1.1.35]],[K00626 | EC:2.3.1.9]
+	HPHB_genes	K15018,K15019,K15020,K15039
+	HydroxypropionateHydroxybutylate	@HP_HB_core & percent(75, @HP_HB_steps)
+	HP_HB_core	([K01964 & K15036]|EC:6.4.1.3) & K15037 & (K15017 | EC:1.2.1.75) & percent(50, @HPHB_genes) & (K14534 | EC:4.2.1.120) & (K14466 | K18861 | K25774 | EC:6.2.1.40)
+	HP_HB_steps	(K01964 & K15037 & K15036),(K15017 | EC:1.2.1.75),(K15039 | EC:1.1.1.298),(K15018 | EC:6.2.1.36),(K15019 | EC:4.2.1.116),(K15020 | EC:1.3.1.84),(K05606 | EC:5.1.99.1),((K01848 & K01849) | EC:5.4.99.2),(K15038 | K15017 | EC:1.2.1.76),K14465,(K14466 | K18861 | K25774 | EC:6.2.1.40),(K14534 | EC:4.2.1.120),(K15016 | [EC:4.2.1.17 & EC:1.1.1.35]),(K00626 | EC:2.3.1.9)
+	3Hydroxypropionate	@HP_bicycle_core & percent(75, @HP_bicycle_steps)
+	HP_bicycle_core	[K14468|EC:1.2.1.75] & [K14469|EC:4.2.1.116] & @MalylCoA_SCitramalylCoALyase & percent(50, @HP_bicycle_C5_genes)
+	HP_bicycle_C5_genes	K14449 | EC:4.2.1.148,K14470 | EC:5.4.1.3,K09709 | EC:4.2.1.153
+	HP_bicycle_steps	(K02160 & K01961 & K01962 & K01963),K14468,K14469,(K15052 | EC:6.4.1.3),(K05606 | EC:5.1.99.1),(K01847 | (K01848 & K01849) | EC:5.4.99.2),((K14471 & K14472) | EC:2.8.3.22),((K00239 & K00240 & K00241) | EC:1.3.5.1),(K01679 | EC:4.2.1.2),@MalylCoA_SCitramalylCoALyase,(K14449 | EC:4.2.1.148),(K14470 | EC:5.4.1.3),(K09709 | EC:4.2.1.153)
 	MalylCoA_SCitramalylCoALyase	K08691 | @MalylCoA_SCitramalylCoALyaseEC
 	MalylCoA_SCitramalylCoALyaseEC	EC:4.1.3.24 & EC:4.1.3.25
 	ReductiveAcetylCoAWoodLjungdahl	@ReductiveAcetylCoAWoodLjungdahl_Bacterial | @ReductiveAcetylCoAWoodLjungdahl_Archaeal
@@ -91,7 +95,7 @@
 	AnaerobicCarbonMonoxideDehydrogenaseArchaeal	K00192 | K00195 |EC:1.2.7.4
 	CODH_ACS_ComplexArchaeal	K00197|K00194|EC:2.1.1.245
 	AcetylCoADecarbonylaseSynthase	K00193
-	ReductiveGlycinePathway	[@FormateDehydrogenase_1 | @FormateDehydrogenase_5 | @FormateDehydrogenase_3 | @FormateDehydrogenase_4]  &  @GlycineCleavageSystem  &  K01938  &  K01491  &  [@GLYroute1 | @GLYroute2]
+	ReductiveGlycinePathway	[@FormateDehydrogenase_1 | @FormateDehydrogenase_5 |  @FormateDehydrogenase_2| @FormateDehydrogenase_3 | @FormateDehydrogenase_4]  &  @GlycineCleavageSystem  &  K01938  &  K01491  &  [@GLYroute1 | @GLYroute2]
 	GlycineCleavageSystem	at_least(3, [[K00281 | [K00282 & K00283]],K00605,K00382])
 	GLYroute1	at_least(5, [K10670,K10671,K10672,K21576,K21577,K03671,K00384]) & [@PhosphateAcetyltransferase| @AcetateKinase]
 	PhosphateAcetyltransferase	K00625 | K13788 | K04020 | K15024
