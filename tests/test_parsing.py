@@ -102,6 +102,24 @@ def test_dbcan_sub_ec_parsing():
         ),
         ("cazy_hits", "GH5 [EC:3.2.1.4]", ["EC:3.2.1.4"]),
         ("methyl_id", "M1 some desc, M2 other", ["M1", "M2"]),
+        # CARD MMseqs2 hits: the ARO number inside the description.
+        (
+            "card_description",
+            "gb|AAF86697.1|ARO:3001817|ACC-3 [Hafnia alvei] Partial",
+            ["3001817"],
+        ),
+        # RGI's several values per cell, from a real RGI output.
+        (
+            "rgi_amr_gene_family",
+            "glycopeptide resistance gene cluster; vanT",
+            ["glycopeptide resistance gene cluster", "vanT"],
+        ),
+        (
+            "rgi_drug_class",
+            "fluoroquinolone antibiotic; tetracycline antibiotic",
+            ["fluoroquinolone antibiotic", "tetracycline antibiotic"],
+        ),
+        ("rgi_aro", "3000777", ["3000777"]),
         ("unknown_db_id", "abc123", ["abc123"]),
         ("unknown_db_acc", "XYZ0001.4", ["XYZ0001"]),
     ],

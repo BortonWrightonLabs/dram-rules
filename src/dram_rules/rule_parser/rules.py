@@ -107,6 +107,20 @@ def find_all(pattern: str):
     return lambda col: _text(col).str.extract_all(pattern)
 
 
+def split_stripped(sep: str):
+    """Parser for ids separated by `sep` with spaces around them, as RGI writes
+    "fluoroquinolone antibiotic; tetracycline antibiotic"."""
+    return lambda col: (
+        _text(col).str.split(sep).list.eval(pl.element().str.strip_chars())
+    )
+
+
+def aro_numbers(col: str) -> pl.Expr:
+    """CARD ARO numbers inside hit descriptions,
+    "gb|AAF86697.1|ARO:3001817|ACC-3 [Hafnia alvei]" -> ["3001817"]."""
+    return _text(col).str.extract_all(r"ARO:\d+").list.eval(pl.element().str.slice(4))
+
+
 def whole_cell(col: str) -> pl.Expr:
     """Parser for cells that are a single id."""
     return pl.concat_list(_text(col))
@@ -163,6 +177,12 @@ ID_PARSERS = {
     "cazy_hits": cazy_ecs,
     "dbcan_sub_ec": dbcan_ecs,
     "methyl_id": first_word_of_each(","),
+    # CARD's MMseqs2 hits name the ARO number only inside the description.
+    "card_description": aro_numbers,
+    # RGI joins several values with "; ".
+    "rgi_amr_gene_family": split_stripped(";"),
+    "rgi_drug_class": split_stripped(";"),
+    "rgi_resistance_mechanism": split_stripped(";"),
 }
 
 # Fallbacks for columns not listed above, by name suffix, then for anything else.
