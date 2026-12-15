@@ -10,7 +10,6 @@ from __future__ import annotations
 
 from typing import Literal
 
-import numpy as np
 import polars as pl
 
 from dram_rules.rules_api import (
@@ -40,12 +39,10 @@ def at_least(
     return hits.sum(axis=1) >= n
 
 
-@rule_function
+@rule_function(needs_columns=("taxonomy",))
 def tax(rows: Rows, label: str, regex: bool = False) -> PerSample:
     """Any of the sample's rows has a taxonomy containing `label` (plain text
-    unless `regex=true`). Without a taxonomy column, no sample matches."""
-    if "taxonomy" not in rows.df.columns:
-        return np.zeros(len(rows.samples), dtype=bool)
+    unless `regex=true`)."""
     matches = pl.col("taxonomy").cast(pl.String).str.contains(label, literal=not regex)
     return rows.per_sample(matches.any(), fill=False)
 

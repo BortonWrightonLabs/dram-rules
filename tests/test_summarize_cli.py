@@ -510,11 +510,11 @@ def test_a_bad_sheet_in_any_refinement_stops_the_run_before_any_output(tmp_path)
 
 
 def test_a_failure_while_evaluating_leaves_no_outputs(tmp_path):
-    # Compiles, but reading a missing column fails at evaluate (ADR 0001).
+    # Compiles, but reading a text column as numbers fails at evaluate.
     sheet = write(
         tmp_path, "a.tsv",
         "name\ttopic_ecosystem\trule\n"
-        'Bad\tEnergy\tfilter_contains(no_such_column, "x") -> count_rows(>=, 1)\n',
+        "Bad\tEnergy\tfilter_compare(genome, >=, 1) -> count_rows(>=, 1)\n",
     )  # fmt: skip
     viz = write(tmp_path, "viz.tsv", VIZ_SHEET)
     result = invoke(
@@ -522,7 +522,7 @@ def test_a_failure_while_evaluating_leaves_no_outputs(tmp_path):
         "--sum", "--sum_custom", sheet,
     )  # fmt: skip
     assert result.exit_code != 0
-    assert "no_such_column" in str(result.exception)
+    assert "genome" in str(result.exception)
     assert not (tmp_path / "out").exists()
 
 

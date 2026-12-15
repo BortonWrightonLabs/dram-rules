@@ -103,10 +103,8 @@ tax("g__Methano(sarcina|coccoides)", regex=true)
 filter_contains(kegg_description, "methyl-coenzyme M reductase") -> tax(p__Halobacteriota)
 ```
 
-Without a `taxonomy` column, `tax` is false for every sample, the same as genes
-that were not found. Give a rule `rule_options`
-`{"include_when":{"all_columns_present":["taxonomy"]}}` when it should be
-omitted instead.
+`tax` needs a `taxonomy` column: without one, a rule using it is omitted, or
+the `|` part containing it is dropped (see [Missing Columns](#missing-columns)).
 
 ### `count_rows(op, n)`
 
@@ -170,8 +168,14 @@ not(filter_contains(kegg_description, "nitrate reductase")) -> filter_compare(he
 
 ## Missing Columns
 
-`filter_contains`, `filter_compare`, and `sum_column` stop the run with an
-error when the annotations don't have `col`. If the rule should be skipped for
-such inputs instead, give it `rule_options`
-`{"include_when":{"all_columns_present":["<col>"]}}`. `tax` and `count_rows`
-never stop the run for a missing column.
+A rule that needs a column the annotations don't have (`col` of
+`filter_contains`, `filter_compare` and `sum_column`, or `taxonomy` for `tax`)
+is omitted from the output, and the run warns which rules were omitted for which
+columns. Inside `a | b`, only the part that needs the missing column is
+dropped, so a rule can read whichever of several columns exists:
+
+```text
+filter_contains(kegg_description, "nitrate reductase") | filter_contains(kofam_description, "nitrate reductase")
+```
+
+See [Missing Annotation Columns](rules_parser.md#missing-annotation-columns).
