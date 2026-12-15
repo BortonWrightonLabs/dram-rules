@@ -1354,11 +1354,10 @@ class Evaluator:
                 return self.row_filter(value)
             case ArgKind.COLUMN:
                 if value not in self.columns:
+                    # Unreachable through evaluate(), which prunes rules first.
                     raise RuleError(
                         f"Missing column '{value}' for {call.function.name}():"
-                        " the annotations don't have it. If the rule should be skipped"
-                        " when the column is missing, give it rule_options"
-                        f' {{"include_when":{{"all_columns_present":["{value}"]}}}}'
+                        " the annotations don't have it"
                     )
                 return value
         return value
@@ -1431,6 +1430,65 @@ def should_include(options: dict, available_columns: set[str]) -> bool:
     absent = set(condition.get("all_columns_absent", []))
 
     return present <= available_columns and absent.isdisjoint(available_columns)
+
+
+def _call_columns(call: BoundCall) -> set[str]:
+    """The annotation columns a call reads: its `Column` arguments and the
+    columns its function declares with `needs_columns`."""
+    named = set(call.function.needs_columns)
+    for param, value in zip(call.function.params, call.args):
+        if param.kind is ArgKind.COLUMN:
+            named.update(value if param.variadic else (value,))
+    return named
+
+
+def prune(expr: Expr, columns: set[str]) -> tuple[Expr | None, set[str]]:
+    """`expr` for annotations with `columns`, without the `a | b` parts that
+    need a column it lacks; or None and the missing columns, when `expr` itself
+    needs one. Everything else needs all its parts, and a function call every
+    column anywhere in its arguments: dropping a gene list member would change
+    what `percent` is a percentage of."""
+    if isinstance(expr, BoundCall):
+        missing = {
+            column
+            for node in walk(expr)
+            if isinstance(node, BoundCall)
+            for column in _call_columns(node)
+            if column not in columns
+        }
+        return (None, missing) if missing else (expr, set())
+    pruned = [prune(child, columns) for child in expr.children()]
+    kept = tuple(part for part, _ in pruned if part is not None)
+    missing = set().union(*(lacking for _, lacking in pruned))
+    if isinstance(expr, Or) and kept:
+        return expr.with_children(kept), set()
+    if missing:
+        return None, missing
+    return expr.with_children(kept), set()
+
+
+def _available_rules(compiled: CompiledRules, columns: set[str]) -> dict[str, Expr]:
+    """The rules to evaluate on annotations with `columns`, each without its
+    `|` parts that need a missing column. Rules whose `include_when` fails are
+    left out; so are rules that still need a missing column, with a warning,
+    since a misspelled column name omits its rule too."""
+    available, omitted = {}, {}
+    for name, expr in compiled.rules.items():
+        if not should_include(compiled.rule_options.get(name, {}), columns):
+            continue
+        pruned, missing = prune(expr, columns)
+        if pruned is None:
+            omitted.setdefault(", ".join(sorted(missing)), []).append(name)
+        else:
+            available[name] = pruned
+    for missing, names in omitted.items():
+        logger.warning(
+            "Omitted %d rules, the annotations lack %s: %s",
+            len(names),
+            missing,
+            ", ".join(names),
+        )
+    return available
 
 
 def get_val_cols(df, allow_multiple=False):
@@ -1554,10 +1612,9 @@ def check_gene_level(compiled: CompiledRules) -> None:
 
 
 def _rules_by_group(
-    compiled: CompiledRules, group_col: str, label_col: str, columns: set[str]
+    compiled: CompiledRules, group_col: str, label_col: str, rules: dict[str, Expr]
 ):
-    """(group, rule names) in sheet order, leaving out rules whose
-    `include_when` fails for these annotation `columns`."""
+    """(group, rule names) in sheet order, keeping only the names in `rules`."""
     named = compiled.df.drop_nulls(subset=[label_col])
     missing = named.filter(pl.col(group_col).is_null())[label_col]
     if len(missing):
@@ -1569,11 +1626,7 @@ def _rules_by_group(
     for (group,), frame in named.group_by(group_col, maintain_order=True):
         yield (
             group,
-            [
-                rn
-                for rn in frame[label_col]
-                if should_include(compiled.rule_options.get(rn, {}), columns)
-            ],
+            [rn for rn in frame[label_col] if rn in rules],
         )
 
 
@@ -1606,8 +1659,8 @@ def _evaluate_genes(
     sample. One genome at a time, so the per-gene arrays stay small (all genes
     at once would need genes x Gene IDs values)."""
     annotations = annotations.lazy()
-    columns = set(annotations.collect_schema().names())
-    groups = list(_rules_by_group(compiled, group_col, label_col, columns))
+    rules = _available_rules(compiled, set(annotations.collect_schema().names()))
+    groups = list(_rules_by_group(compiled, group_col, label_col, rules))
     genes = annotations.select("query_id", "genome")
     samples = abundances.columns[1:] if abundances is not None else []
     if abundances is not None:
@@ -1651,7 +1704,7 @@ def _evaluate_genes(
         )
         for rn, genome_counts in counts.items():
             with _in_rule(rn):
-                present = ev.evaluate(compiled.rules[rn]).astype(bool)
+                present = ev.evaluate(rules[rn]).astype(bool)
             genome_counts.append(count := int(present.sum()))
             if samples and count:  # most rules hold for no gene of a genome
                 sums[rn] += gene_abundance[present].sum(axis=0)
@@ -1701,11 +1754,12 @@ def _evaluate_units(
         annotations=annotations,
     )
     dfs = {}
-    for group, names in _rules_by_group(compiled, group_col, label_col, ev.columns):
+    rules = _available_rules(compiled, ev.columns)
+    for group, names in _rules_by_group(compiled, group_col, label_col, rules):
         frames = []
         for rn in names:
             options = compiled.rule_options.get(rn, {})
-            expr = compiled.rules[rn]
+            expr = rules[rn]
             mode = coverage_mode(options)
             with _in_rule(rn):
                 if mode:

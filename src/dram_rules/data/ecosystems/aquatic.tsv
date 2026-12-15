@@ -38,9 +38,9 @@ Butyrate	@Butyrate-Final		Carbon Processing	Low Molecular Weight Carbon
 Propionate	@Propionate-Final		Carbon Processing	Low Molecular Weight Carbon
 Ethanol/Alcohol	@Ethanol		Carbon Processing	Low Molecular Weight Carbon
 Methanol	@Methanol		Carbon Processing	Low Molecular Weight Carbon
-Hydrogenotrophic	@hydrogenotrophic	"{""include_when"":{""all_columns_present"":[""taxonomy""]}}"	Carbon Processing	One Carbon Metabolism
-Acetoclastic	@acetoclastic	"{""include_when"":{""all_columns_present"":[""taxonomy""]}}"	Carbon Processing	One Carbon Metabolism
-Methylotrophic	@methylotroph	"{""include_when"":{""all_columns_present"":[""taxonomy""]}}"	Carbon Processing	One Carbon Metabolism
+Hydrogenotrophic	@hydrogenotrophic		Carbon Processing	One Carbon Metabolism
+Acetoclastic	@acetoclastic		Carbon Processing	One Carbon Metabolism
+Methylotrophic	@methylotroph		Carbon Processing	One Carbon Metabolism
 Aerobic Methanotroph	@AerobicMethanotroph		Carbon Processing	One Carbon Metabolism
 Methanogen Or ANME	@Methanogen	"{""include_when"":{""all_columns_absent"":[""taxonomy""]}}"	Carbon Processing	One Carbon Metabolism
 Anaerobic Oxidation of Methane	@anaerobic-methanotrophic-Archaea		Carbon Processing	One Carbon Metabolism

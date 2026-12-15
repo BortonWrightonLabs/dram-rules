@@ -261,7 +261,7 @@
 	FLEET	FmnA & at_least(2, [FmnB, DmkA, DmkB, EetA, EetB, PplA, Ndh2])
 	hemeCount	@NotNitrateReductaseFilter -> filter_compare(heme_regulatory_motif_count, >=, 4) -> count_rows(>=, 3)
 	NotNitrateReductaseFilter	not(@NitrateReductaseFilter)
-	NitrateReductaseFilter	"filter_contains(kegg_description,""nitrate reductase"")"
+	NitrateReductaseFilter	"filter_contains(kegg_description,""nitrate reductase"") | filter_contains(kofam_description,""nitrate reductase"")"
 
 	PlantPolymerMixed	CE12;EC:3.1.1.- | GH27;EC:3.2.1.22 | GH31;EC:3.2.1.- | GH36;EC:3.2.1.22 | GH36;EC:3.2.1.- | GH95;EC:3.2.1.- | GH70;EC:2.4.1.- | GH125;EC:3.2.1.163 | GH2;EC:3.2.1.146 | GH76;EC:3.2.1.101 | GH78;EC:3.2.1.40 | GH3;EC:3.2.1.55 | GH42;EC:3.2.1.- | GH43;EC:3.2.1.- | GH51;EC:3.2.1.55 | GH54;EC:3.2.1.55 | GH62;EC:3.2.1.55 | AA9;EC:1.14.99.-
 	Cellulose	GH9;EC:3.2.1.74 | GH9;EC:3.2.1.4 | GH8;EC:3.2.1.4 | GH74;EC:3.2.1.4 | GH7;EC:3.2.1.73 | GH7;EC:3.2.1.4 | GH7;EC:3.2.1.176 | GH6;EC:3.2.1.91 | GH6;EC:3.2.1.73 | GH6;EC:3.2.1.4 | GH51;EC:3.2.1.91 | GH5;EC:3.2.1.91 | GH5;EC:3.2.1.74 | GH48;EC:3.2.1.91 | GH48;EC:3.2.1.4 | GH48;EC:3.2.1.176 | GH26;EC:3.2.1.4 | GH124;EC:3.2.1.4 | GH12;EC:3.2.1.4 | AA9;EC:1.14.99.56 | AA9;EC:1.14.99.54 | AA3;EC:1.1.99.18 | AA16;EC:1.14.99.54 | AA15;EC:1.14.99.54 | AA10;EC:1.14.99.56 | AA10;EC:1.14.99.54

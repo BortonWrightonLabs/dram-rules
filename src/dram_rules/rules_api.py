@@ -76,8 +76,10 @@ class RowFilter:
 
 
 class Column(str):
-    """The name of an annotation column (passed as a plain ``str``). Rules fail
-    with a clear error if the annotations don't have it."""
+    """The name of an annotation column (passed as a plain ``str``). A rule
+    that needs a column the annotations don't have is left out of the run
+    (or, inside `a | b`, that part is dropped), so the function never sees a
+    missing column."""
 
 
 @dataclass(frozen=True)
@@ -267,6 +269,8 @@ class RuleFunction:
     # (if any) is expanded, and everything else goes by keyword.
     _positional: tuple[str, ...]
     _varargs: str | None
+    # Columns the function reads without a `Column` argument naming them.
+    needs_columns: tuple[str, ...] = ()
 
     def __call__(self, values: dict[str, Any]) -> Any:
         """Call the Python function with argument values by parameter name
@@ -282,10 +286,18 @@ class RuleFunction:
         return f"{self.name}({args}) -> {self.returns.value}"
 
 
-def rule_function(fn: Callable | None = None, *, name: str | None = None):
+def rule_function(
+    fn: Callable | None = None,
+    *,
+    name: str | None = None,
+    needs_columns: Iterable[str] = (),
+):
     """Make a Python function usable in rules.
 
-    Use as ``@rule_function`` or ``@rule_function(name="rule_name")``. This is
+    Use as ``@rule_function`` or ``@rule_function(name="rule_name")``.
+    ``needs_columns`` names annotation columns the function reads without a
+    `Column` argument (such as ``tax`` reading ``taxonomy``): without them, the
+    rules that call it are left out, as with a missing `Column` argument. This is
     the one place every rule function is registered: into the registry of the
     ``--functions`` file being loaded, or else into `default_functions` (the
     built-ins, and functions in modules imported normally).
@@ -295,7 +307,9 @@ def rule_function(fn: Callable | None = None, *, name: str | None = None):
     """
 
     def decorate(func: Callable) -> Callable:
-        function = _build_rule_function(func, name or func.__name__)
+        function = _build_rule_function(
+            func, name or func.__name__, tuple(needs_columns)
+        )
         _registering_into.get().add(function)
         return func
 
@@ -310,7 +324,9 @@ def _source(func: Callable) -> str:
         return repr(func)
 
 
-def _build_rule_function(func: Callable, name: str) -> RuleFunction:
+def _build_rule_function(
+    func: Callable, name: str, needs_columns: tuple[str, ...] = ()
+) -> RuleFunction:
     where = f"{_source(func)}: rule function '{name}'"
     if name in RESERVED_NAMES:
         raise RuleFunctionError(
@@ -370,6 +386,7 @@ def _build_rule_function(func: Callable, name: str) -> RuleFunction:
         _source(func),
         tuple(positional),
         varargs,
+        needs_columns,
     )
 
 

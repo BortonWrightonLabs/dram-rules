@@ -411,10 +411,10 @@ whether individual values are empty. A rule that does not satisfy its
 `include_when` condition is omitted from the output; it is not evaluated as a
 false result. This applies to traits and visualizations alike.
 
-Functions that read an annotation column, such as `filter_contains` or
-`sum_column`, stop the run with an error if the column is missing. Give such
-rules `include_when` with `all_columns_present` when they should be skipped for
-inputs without that column; the error message suggests the exact option.
+Rules that read a missing column are left out without `include_when` (see
+[Missing Annotation Columns](#missing-annotation-columns)). Use
+`all_columns_present` for what the rule can't show, such as a rule that should
+only exist when a column it doesn't read is present.
 
 ### `coverage`: Reporting Steps or Subunits
 
@@ -543,14 +543,22 @@ The error names the rule whose `rule_options` could not be read.
 
 ### Missing Annotation Columns
 
-Functions that read an annotation column require it. A missing column stops
-the run with an error naming the rule and column. Use
-`rule_options.include_when.all_columns_present` when a rule should exist only
-for inputs containing those columns.
+A rule's columns come from its expression: the `col` arguments of
+`filter_contains`, `filter_compare` and `sum_column`, and `taxonomy` for `tax`.
+When the annotations lack one:
 
-`tax` is the exception: without a `taxonomy` column it is false for every
-sample, the same as genes that were not found. Give taxonomy-based rules
-`include_when` when they are only meaningful with taxonomy.
+- inside `a | b`, the part that needs it is dropped, and the rest is evaluated;
+- anywhere else (`&`, `not(...)`, `->`, steps, or a function's arguments such
+  as a gene list), the rule is omitted, as for a failed `include_when`. It is
+  not reported as false.
+
+The run warns which rules were omitted for each set of missing columns. A
+misspelled column name also omits its rule, so check that warning when a rule
+is missing from the output.
+
+`include_when` is only needed for what the expression can't show: a rule that
+should exist only with (or without) a column it doesn't read, or one whose `|`
+should not fall back to its other parts.
 
 ### Inspecting Required Features
 

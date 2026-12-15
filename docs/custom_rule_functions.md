@@ -183,9 +183,20 @@ value.
 `op(means, value)` works on numpy arrays and on Polars expressions. `str(op)`
 gives the symbol, such as `">="`.
 
-`Column` arguments are plain strings. Before your function runs, dram-viz checks
-that the annotations have the column, and stops with an error suggesting
-`include_when` if they don't.
+`Column` arguments are plain strings. Your function never sees a missing
+column: a rule that needs one is left out of the run, or, inside `a | b`, that
+part is dropped (see [Missing Annotation Columns](rules_parser.md#missing-annotation-columns)).
+
+A function that reads a column it isn't given as a `Column` argument declares
+it, so rules calling it are left out the same way when the column is missing:
+
+```python
+@rule_function(needs_columns=["taxonomy"])
+def archaeal(rows: Rows) -> PerSample:
+    return rows.per_sample(
+        pl.col("taxonomy").str.contains("d__Archaea").any(), fill=False
+    )
+```
 
 ## What Is Checked
 

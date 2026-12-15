@@ -570,11 +570,7 @@ def test_sample_without_annotation_rows():
     assert evaluate("tax(Bacteria)", annotations=annotations) == [True, False]
 
 
-def test_tax_without_taxonomy_column_is_false():
-    assert evaluate("tax(Bacteria)", annotations=ANNOTATIONS.drop("taxonomy")) == [
-        False,
-        False,
-    ]
+NO_TAXONOMY = ANNOTATIONS.drop("taxonomy")
 
 
 @pytest.mark.parametrize(
@@ -583,11 +579,65 @@ def test_tax_without_taxonomy_column_is_false():
         "filter_contains(nope, x) -> count_rows(>=, 1)",
         "filter_compare(nope, >=, 1) -> count_rows(>=, 1)",
         "sum_column(nope, >=, 1)",
+        "tax(Bacteria)",
+        # A missing column stays missing under `not`, `&` and in gene lists.
+        "not(tax(Bacteria))",
+        "K1 & tax(Bacteria)",
+        "at_least(1, [K1, tax(Bacteria)])",
+        "[filter_contains(nope, x) | filter_contains(gone, x)] -> count_rows(>=, 1)",
     ],
 )
-def test_missing_column_raises(rule):
-    with pytest.raises(RuleError, match="include_when"):
-        evaluate(rule, annotations=ANNOTATIONS)
+def test_missing_column_omits_the_rule(rule, caplog):
+    caplog.set_level("WARNING", logger=rules.logger.name)
+    compiled = compile_rule(rule)
+    assert by_genome(compiled, {"K1": np.array([1.0, 0.0])}, NO_TAXONOMY) == {}
+    assert "Omitted 1 rules, the annotations lack" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("rule", "expected"),
+    [
+        ("K1 | tax(Bacteria)", [True, False]),
+        ("not(K1 | tax(Archaea))", [False, True]),
+        (
+            (
+                "[filter_contains(nope, x) | filter_contains(desc, other)]"
+                " -> count_rows(>=, 1)"
+            ),
+            [True, True],
+        ),
+        (
+            (
+                "not(filter_contains(nope, x) | filter_contains(desc, other))"
+                " -> count_rows(>=, 2)"
+            ),
+            [True, False],
+        ),
+    ],
+)
+def test_or_drops_the_parts_whose_columns_are_missing(rule, expected, caplog):
+    caplog.set_level("WARNING", logger=rules.logger.name)
+    present_map = {"K1": np.array([1.0, 0.0])}
+    assert evaluate(rule, present_map, annotations=NO_TAXONOMY) == expected
+    assert "Omitted" not in caplog.text
+
+
+def test_needs_columns_omits_a_rule_without_them(tmp_path):
+    path = write_functions(
+        tmp_path,
+        """
+        import polars as pl
+        from dram_rules.rules_api import PerSample, Rows, rule_function
+
+        @rule_function(needs_columns=["score"])
+        def scored(rows: Rows) -> PerSample:
+            return rows.per_sample(pl.col("score").sum(), fill=0.0) > 0
+        """,
+    )
+    compiled = compile_rule("scored()", function_files=[path])
+    assert by_genome(compiled, annotations=ANNOTATIONS.drop("score")) == {}
+    out = by_genome(compiled, annotations=ANNOTATIONS)
+    assert out["grp"]["present"].to_list() == [True, True]
 
 
 def test_include_when_leaves_rule_out():
@@ -622,27 +672,41 @@ def test_invalid_rule_options_json_names_the_rule():
         )
 
 
-@pytest.mark.parametrize("has_kegg_description", [True, False])
-def test_traits_run_with_and_without_kegg_description(
-    has_kegg_description, evaluate_annotations
+@pytest.mark.parametrize(
+    "descriptions",
+    [
+        ("kegg_description",),
+        ("kofam_description",),
+        ("kegg_description", "kofam_description"),
+        (),
+    ],
+)
+def test_probable_iron_reduction_reads_either_description_column(
+    descriptions, evaluate_annotations
 ):
     data = Path(__file__).parents[1] / "src/dram_rules/data"
-    annotations = pl.read_csv(
-        Path(__file__).parent / "data/basic_anno.tsv", separator="\t"
-    )
-    if not has_kegg_description:
-        annotations = annotations.drop("kegg_description")
+    basic = pl.read_csv(Path(__file__).parent / "data/basic_anno.tsv", separator="\t")
 
-    out = evaluate_annotations(
-        data / "traits_rules.tsv",
-        annotations,
-        common_rules_path=data / "rules_common.tsv",
-    )
-    names = set(pl.concat(out.values())["name"])
-    has_columns = (
-        has_kegg_description and "heme_regulatory_motif_count" in annotations.columns
-    )
-    assert ("probable-iron-reduction" in names) == has_columns
+    def iron_reduction(columns):
+        annotations = basic.select(
+            pl.exclude("kegg_description"),
+            *(basic["kegg_description"].alias(c) for c in columns),
+        )
+        out = evaluate_annotations(
+            data / "traits_rules.tsv",
+            annotations,
+            common_rules_path=data / "rules_common.tsv",
+        )
+        traits = pl.concat(out.values())
+        return traits.filter(pl.col("name") == "probable-iron-reduction")
+
+    found = iron_reduction(descriptions)
+    if descriptions:
+        assert found["present"].any()
+        assert found.equals(iron_reduction(["kegg_description"]))
+    else:
+        # The heme count's `|` part is dropped; the gene evidence remains.
+        assert not found.equals(iron_reduction(["kegg_description"]))
 
 
 # --- misc ---------------------------------------------------------------------------
