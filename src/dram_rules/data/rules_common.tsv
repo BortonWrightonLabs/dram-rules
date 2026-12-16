@@ -26,7 +26,7 @@
 	Lactate-3	K00101 | K29125	L-lactate to pyruvate; cytochrome-/quinone-dependent LDH
 	Lactate-4	K00102	D-lactate to pyruvate; cytochrome-dependent LDH
 
-	PhototrophAllTypes	PsaA_PsaB | [K08928 & K08929]
+	PhototrophAllTypes	PsaA_PsaB | @Phototroph-Oxygenic | @AnoxygenicTypeIISubtype | @AnoxygenicTypeIPscASubtype
 	Phototroph-Oxygenic	K02703 & K02706 & K02689 & K02690
 	AnoxygenicTypeIISubtype	K08928 & K08929
 	AnoxygenicTypeIPscASubtype	K08940
