@@ -111,7 +111,7 @@ The return hint decides where the function can be used in a rule:
 | Return hint | Python value to return | Used |
 | --- | --- | --- |
 | `PerSample` | A numpy array with one number or True/False per sample, in the order of `rows.samples` (or of the group's rows). | Anywhere a gene identifier can be used. |
-| `RowFilter` | A Polars expression giving True/False per annotation row, such as `pl.col(col) > 1`. | Only before `->`. |
+| `RowFilter` | A Polars expression giving True/False per annotation row, such as `pl.col(col) > 1`. A null result, as on an empty cell, counts as False. | Only before `->`. |
 
 Functions returning `RowFilter` must be named `filter_...`, and only those may
 be. This lets readers of a rule sheet see which calls select rows. A

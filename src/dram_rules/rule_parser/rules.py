@@ -1280,7 +1280,9 @@ class Evaluator:
         """The Polars expression of a compiled row filter."""
         match expr:
             case BoundCall():
-                return self._call(expr, None)
+                # An empty cell doesn't match, so not(...) keeps its row
+                # instead of dropping it as null.
+                return self._call(expr, None).fill_null(False)
             case Not(part=part):
                 return ~self.row_filter(part)
             case And(parts=parts) | Or(parts=parts):
