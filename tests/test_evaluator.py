@@ -126,6 +126,26 @@ def test_filter_compare():
     assert evaluate(rule, annotations=annotations) == [True, False]
 
 
+def test_not_keeps_rows_with_empty_cells():
+    # An empty cell doesn't match, so not(...) keeps the row. "or" across two
+    # columns checks a row with one empty and one non-matching cell too.
+    annotations = pl.DataFrame(
+        {
+            "genome": ["g1", "g1", "g1", "g2"],
+            "kegg_id": ["K03385", "K99999", None, "K99999"],
+            "kofam_id": [None, "K99999", None, None],
+        }
+    )
+    rule = (
+        "not(filter_contains(kegg_id, K03385) | filter_contains(kofam_id, K03385))"
+        " -> count_rows(==, 2)"
+    )
+    assert evaluate(rule, annotations=annotations) == [True, False]
+    rule = "not(filter_compare(kegg_score, >, 1)) -> count_rows(==, 2)"
+    annotations = annotations.with_columns(kegg_score=pl.Series([5.0, 0.0, None, 0.0]))
+    assert evaluate(rule, annotations=annotations) == [True, False]
+
+
 def test_matching_is_plain_text_unless_regex():
     annotations = pl.DataFrame(
         {"genome": ["g1", "g2"], "desc": ["EC:1.2.3.4", "EC:1x2x3x4"]}
@@ -364,6 +384,14 @@ def test_user_functions_file(tmp_path):
         True,
     ]
 
+    # Its result is null on an empty cell; not(...) must still keep that row.
+    annotations = ANNOTATIONS.with_columns(score=pl.Series([2.0, None, None, 2.0, 1.0]))
+    rule = "not(filter_high(score)) -> count_rows(==, 2)"
+    assert evaluate(rule, annotations=annotations, function_files=[path]) == [
+        True,
+        False,
+    ]
+
     # Loading a file registers its functions for that run only.
     assert "majority" not in default_functions
     with pytest.raises(RuleError, match="Unknown function 'majority'"):
@@ -502,6 +530,11 @@ def test_rejected_function_definitions(tmp_path, code, message):
             "def words(group: Group) -> PerSample:\n    return np.array(['yes', 'no'])",
             "words([K1, K2])",
             "returned values of type <U3; expected numbers or True/False",
+        ),
+        (
+            "def ratio(group: Group) -> PerSample:\n    return np.array([1.0, np.nan])",
+            "not(ratio([K1, K2]))",
+            "returned NaN for sample g2; expected numbers or True/False",
         ),
     ],
 )

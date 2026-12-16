@@ -158,7 +158,8 @@ filter_compare(heme_regulatory_motif_count, >=, 4) -> count_rows(>=, 3)
 ## Combining Filters
 
 Row filters combine with `&`, `|`, and `not(...)` before the pipe, and
-consecutive filters in a chain are applied one after another. These two rules
+consecutive filters in a chain are applied one after another. A row with an
+empty value doesn't match a filter, so `not(...)` of that filter keeps it. These two rules
 are equivalent:
 
 ```text

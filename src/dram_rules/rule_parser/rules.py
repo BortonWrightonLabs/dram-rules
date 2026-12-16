@@ -1280,7 +1280,9 @@ class Evaluator:
         """The Polars expression of a compiled row filter."""
         match expr:
             case BoundCall():
-                return self._call(expr, None)
+                # An empty cell doesn't match, so not(...) keeps its row
+                # instead of dropping it as null.
+                return self._call(expr, None).fill_null(False)
             case Not(part=part):
                 return ~self.row_filter(part)
             case And(parts=parts) | Or(parts=parts):
@@ -1391,6 +1393,13 @@ class Evaluator:
         if values.dtype.kind not in "biuf":
             raise RuleError(
                 f"{declared} values of type {values.dtype}; expected numbers or True/False."
+            )
+        # numpy reads NaN as True, so a NaN would silently count as present.
+        if values.dtype.kind == "f" and np.isnan(values).any():
+            bad = ", ".join(str(s) for s in np.asarray(self.samples)[np.isnan(values)])
+            raise RuleError(
+                f"{declared} NaN for sample {bad}; expected numbers or True/False."
+                " A NaN is usually a calculation on missing values."
             )
         return values
 

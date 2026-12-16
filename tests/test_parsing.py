@@ -399,7 +399,8 @@ def test_compound_rules_pass_annotation(evaluate_annotations):
             "input_fasta": ["bin1", "bin2", "bin3", "bin4", "bin5", "bin6"],
             "A": [True, False, False, False, False, False],
             "B": [False, False, False, False, False, True],
-            "C": [True, False, False, False, False, False],
+            # bin3 and bin5 heme genes have no kegg_description: not(...) keeps them.
+            "C": [True, False, True, False, True, False],
             "D": [True, False, False, False, False, False],
         }
     )
