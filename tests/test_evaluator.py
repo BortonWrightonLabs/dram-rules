@@ -531,6 +531,11 @@ def test_rejected_function_definitions(tmp_path, code, message):
             "words([K1, K2])",
             "returned values of type <U3; expected numbers or True/False",
         ),
+        (
+            "def ratio(group: Group) -> PerSample:\n    return np.array([1.0, np.nan])",
+            "not(ratio([K1, K2]))",
+            "returned NaN for sample g2; expected numbers or True/False",
+        ),
     ],
 )
 def test_wrong_results_are_explained(tmp_path, body, rule, message):

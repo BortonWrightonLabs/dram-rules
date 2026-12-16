@@ -1394,6 +1394,13 @@ class Evaluator:
             raise RuleError(
                 f"{declared} values of type {values.dtype}; expected numbers or True/False."
             )
+        # numpy reads NaN as True, so a NaN would silently count as present.
+        if values.dtype.kind == "f" and np.isnan(values).any():
+            bad = ", ".join(str(s) for s in np.asarray(self.samples)[np.isnan(values)])
+            raise RuleError(
+                f"{declared} NaN for sample {bad}; expected numbers or True/False."
+                " A NaN is usually a calculation on missing values."
+            )
         return values
 
 
