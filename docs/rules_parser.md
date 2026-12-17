@@ -32,6 +32,7 @@ copying its full expression. The maintained
 | `alias`, `aliases`, or `parent` | No | Reusable name assigned to the expression in the same row. |
 | `rule_options` | No | Strict JSON with per-rule settings: when the rule is included, and how it is reported. See [Rule Options](#rule-options). |
 | `long_name` | Visualization only | Longer label shown in visualization metadata. |
+| `tier` | No | The rule's Rule Tier: how much the rule itself is trusted, the same for every genome. One uppercase letter, `A` most trusted, then `B`, `C` and so on; any other value is an error. Empty means not rated. Shown in the visualize and traits tables (blank when not rated) and in the heatmap hover. Ignored on alias rows, so a rule can be switched off by making it an alias. |
 | `group`, `topic_ecosystem`, or `module` | Yes, one of them | Groups related rules: one heatmap, or one worksheet of a Summary Collection, per Group. The first of these columns present is used; empty cells in it are filled from the others. Common alias sheets don't need one. |
 | Other metadata | No | Columns such as `module`, or `notes` may organize downstream output. Summary Collections keep `gene_description`, `module`, `header` and `subheader`. |
 

@@ -15,7 +15,7 @@ from bokeh.resources import INLINE
 from bokeh.transform import factor_cmap, linear_cmap, log_cmap
 from panel_material_ui import Tree
 
-from dram_rules.definitions import TAXONOMY_RANKS_REGEX
+from dram_rules.definitions import TAXONOMY_RANKS_REGEX, TIER_COLUMN
 from dram_rules.rule_parser.rules import get_val_cols
 
 pn.extension("tabulator", "katex", template="bootstrap")
@@ -307,6 +307,8 @@ class Dashboard(pn.viewable.Viewer):
             if df.is_empty():
                 continue
             tooltip_cols = df.columns
+            if TIER_COLUMN in df.columns:  # Bokeh shows a missing value as "???"
+                df = df.with_columns(pl.col(TIER_COLUMN).fill_null(""))
             kw = {"y_col": y_mode}
             if (
                 not charts

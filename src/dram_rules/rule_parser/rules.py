@@ -21,6 +21,7 @@ from dram_rules.definitions import (
     DEFAULT_ALIAS_COLUMN,
     DEFAULT_GROUPBY_COLUMN,
     DEFAULT_LABEL_COLUMN,
+    TIER_COLUMN,
 )
 from dram_rules.processing.process_annotations import scan_tsv
 from dram_rules.rules_api import (
@@ -919,6 +920,7 @@ class CompiledRules:
 
         rule_options = _parse_rule_options(df, label_col)
         _check_coverage_options(rule_options, df, label_col, group_col)
+        df = _with_tiers(df, label_col)
 
         return cls(
             rules=rules_compiled,
@@ -989,6 +991,28 @@ def _check_coverage_options(
                 f"Rules in group '{group}' must all use the same rule_options coverage."
                 f" Found {details}"
             )
+
+
+def _with_tiers(df: pl.DataFrame, label_col: str) -> pl.DataFrame:
+    """Check each rule's Rule Tier, adding an empty tier column to a sheet without one.
+    Tiers on alias rows are ignored, so a rule can be switched off by making it an alias."""
+    if TIER_COLUMN not in df.columns:
+        return df.with_columns(pl.lit(None, dtype=pl.String).alias(TIER_COLUMN))
+    tier = pl.col(TIER_COLUMN).cast(pl.String).str.strip_chars().replace("", None)
+    df = df.with_columns(tier)
+    bad = df.filter(
+        pl.col(label_col).is_not_null()
+        & ~pl.col(TIER_COLUMN).str.contains(r"^[A-Z]$").fill_null(True)
+    )
+    if not bad.is_empty():
+        details = ", ".join(
+            f"'{name}': {tier!r}"
+            for name, tier in bad.select(label_col, TIER_COLUMN).rows()
+        )
+        raise RuleError(
+            f"A tier must be one uppercase letter (A is most trusted). Found {details}"
+        )
+    return df
 
 
 def _parse_rule_options(df: pl.DataFrame, label_col: str) -> dict[str, dict]:

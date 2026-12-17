@@ -13,6 +13,8 @@ DEFAULT_FASTA_COLUMN = "input_fasta"
 BACKUP_FASTA_COLUMNS = ["fasta", "sample"]
 DEFAULT_GROUPBY_COLUMN = "group"
 BACKUP_GROUPBY_COLUMNS = ["topic_ecosystem", "module"]
+# A rule's Rule Tier: one uppercase letter, A most trusted; empty is not rated.
+TIER_COLUMN = "tier"
 
 # regex portion not used right now, but could be useful in the future
 # captures in named pandas columns that remove the prefix string (e.g. "d__")
