@@ -588,3 +588,59 @@ def test_wide_table_rows_ignore_float_noise_in_abundance(tmp_path):
     ]
     vertical = pl.read_csv(tmp_path / "df_vertical_genome.tsv", separator="\t")
     assert vertical["mean_sample_abundance"].to_list() == [0.1 + 0.2, 0.3]
+
+
+TIERED_RULES = """\
+name\talias\tgroup\trule\ttier
+Mcr\t\tG1\t@mcr\tA
+Cyc2\t\tG1\tCyc2_repCluster1\t
+\tmcr\t\tK00399\tZZ
+"""
+
+
+def test_rule_tiers_reach_every_table(tmp_path):
+    # Cyc2 is not rated; the tier on the alias row is ignored.
+    out = run(tmp_path, rules=TIERED_RULES)
+    for kind in ("genome", "sample"):
+        vertical = read(out, kind)
+        assert value(vertical, "tier", name="Mcr", **{kind: vertical[kind][0]}) == "A"
+        assert vertical.filter(name="Cyc2")["tier"].is_null().all()
+        wide = pl.read_csv(out / f"df_{kind}.tsv", separator="\t")
+        assert dict(wide.select("name", "tier").iter_rows()) == {
+            "Mcr": "A",
+            "Cyc2": None,
+        }
+
+
+def test_a_sheet_without_tiers_gets_a_blank_tier_column(tmp_path):
+    wide = pl.read_csv(run(tmp_path, mapping=None) / "df_genome.tsv", separator="\t")
+    assert wide["tier"].is_null().all()
+
+
+@pytest.mark.parametrize("tier", ["a", "A+", "2", "AB"])
+def test_a_tier_that_is_not_one_uppercase_letter_names_the_rule(tmp_path, tier):
+    (tmp_path / "rules.tsv").write_text(
+        f"name\tgroup\trule\ttier\nMcr\tG1\tK00399\t{tier}\n"
+    )
+    result = invoke(
+        tmp_path, "--ecos", "none", "--viz_custom", str(tmp_path / "rules.tsv")
+    )
+    assert result.exit_code != 0
+    assert "'Mcr'" in str(result.exception) and tier in str(result.exception)
+
+
+def test_rule_tiers_show_in_the_heatmap_hover(tmp_path):
+    from dram_rules.apps.heatmap import Dashboard
+    from dram_rules.hits import Hits
+    from dram_rules.make_product import load_sheet, visualize
+
+    (tmp_path / "anno.tsv").write_text(ANNOTATIONS)
+    (tmp_path / "rules.tsv").write_text(TIERED_RULES)
+    compiled = load_sheet(tmp_path / "rules.tsv", None, ())
+    hits = Hits.load(tmp_path / "anno.tsv", [compiled])
+    [result] = visualize({tmp_path: (tmp_path / "rules.tsv", compiled)}, hits).values()
+    plot = Dashboard(**result, output_dir=None).plot_view[0].object
+    assert ("Tier", "@tier") in plot.hover.tooltips
+    data = plot.renderers[0].data_source.data
+    # Not rated shows blank, not Bokeh's "???" for a missing value.
+    assert dict(zip(data["name"], data["tier"])) == {"Mcr": "A", "Cyc2": ""}

@@ -14,6 +14,7 @@ import polars as pl
 from dram_rules.apps.heatmap import Dashboard
 from dram_rules.definitions import (
     DEFAULT_LABEL_COLUMN,
+    TIER_COLUMN,
 )
 from dram_rules.hits import Hits
 from dram_rules.processing.process_annotations import (
@@ -106,8 +107,12 @@ def visualize(
     for output_dir, (rules_tsv, compiled) in sheets.items():
         dfs = {}
         if hits.samples is not None:
-            dfs["sample"] = hits.evaluate(compiled, "sample")
-        dfs["genome"] = hits.evaluate(compiled, "genome", additional_cols=["long_name"])
+            dfs["sample"] = hits.evaluate(
+                compiled, "sample", additional_cols=[TIER_COLUMN]
+            )
+        dfs["genome"] = hits.evaluate(
+            compiled, "genome", additional_cols=["long_name", TIER_COLUMN]
+        )
         if meta is not None:
             # The metadata frame goes first.
             dfs["genome"] = {"Meta": meta, **dfs["genome"]}

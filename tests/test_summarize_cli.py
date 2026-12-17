@@ -130,7 +130,7 @@ EXAMPLE_SHEET = "gene_id\ttopic_ecosystem\nK12345\tEnergy\n"
 
 
 def example(tmp_path: Path, **kwargs) -> dict:
-    """The worked example's one summary row, without its Group and sheet."""
+    """The worked example's one summary row, without its Group, tier and sheet."""
     df = summarize(
         tmp_path,
         EXAMPLE_SHEET,
@@ -138,7 +138,7 @@ def example(tmp_path: Path, **kwargs) -> dict:
         mapping=EXAMPLE_MAPPING,
         **kwargs,
     )
-    return df.drop("topic_ecosystem", "sheet").row(0, named=True)
+    return df.drop("topic_ecosystem", "tier", "sheet").row(0, named=True)
 
 
 def test_gene_abundance_sums_each_sample_over_the_rules_genes(tmp_path):
@@ -241,13 +241,14 @@ def test_workbook_has_a_sorted_worksheet_per_sheet(tmp_path):
     assert list(book) == ["a", "b"]
     # Only the summary columns, coarse to fine: no `notes`.
     assert book["a"].columns == [
-        "gene_id", "gene_description", "topic_ecosystem", "module", "bin1", "bin2"
+        "gene_id", "gene_description", "topic_ecosystem", "module", "tier",
+        "bin1", "bin2",
     ]  # fmt: skip
     # Sorted by Group, then distill's order: header, subheader, module, label.
     assert book["a"]["gene_id"].to_list() == ["Cyc2_repCluster1", "K00399", "K99999"]
     assert book["b"]["topic_ecosystem"].to_list() == ["Other"]
     df = pl.read_csv(out / "custom_summary.tsv", separator="\t")
-    assert df.columns == [*book["a"].columns[:4], "sheet", "bin1", "bin2"]
+    assert df.columns == [*book["a"].columns[:5], "sheet", "bin1", "bin2"]
     # The TSV keeps the sheets' row order.
     assert df["gene_id"].to_list() == ["K00399", "Cyc2_repCluster1", "K99999", "K00399"]
     assert df["sheet"].to_list() == ["a", "a", "a", "b"]
@@ -653,3 +654,37 @@ def test_each_refinement_in_a_combined_run_matches_running_it_alone(tmp_path):
         }, refinement
         for key, df in alone.items():
             assert df.equals(combined[key]), key
+
+
+def test_custom_summarize_sheets_carry_rule_tiers(tmp_path):
+    # Cyc2 is not rated; the tier on the alias row is ignored.
+    sheet = write(
+        tmp_path,
+        "s.tsv",
+        "name\talias\ttopic_ecosystem\trule\ttier\n"
+        "Mcr\t\tEnergy\t@mcr\tA\n"
+        "Cyc2\t\tEnergy\tCyc2_repCluster1\t\n"
+        "\tmcr\t\tK00399\tZZ\n",
+    )
+    out = run(tmp_path, *CUSTOM_ONLY, "--sum_custom", sheet)
+    df = pl.read_csv(out / "custom_summary.tsv", separator="\t")
+    assert dict(df.select("name", "tier").iter_rows()) == {"Mcr": "A", "Cyc2": None}
+    book = pl.read_excel(out / "custom_summary.xlsx", sheet_name="s")
+    assert dict(book.select("name", "tier").iter_rows()) == {"Mcr": "A", "Cyc2": None}
+
+
+def test_derived_summaries_have_no_tiers(tmp_path):
+    # A derived row is one Gene ID, used by rules that may have different tiers.
+    viz = write(tmp_path, "viz.tsv", "name\tgroup\trule\ttier\nMcr\tG\tK00399\tA\n")
+    out = run(tmp_path, *CUSTOM_ONLY, "--viz_custom", viz)
+    df = pl.read_csv(out / "custom_derived_summary.tsv", separator="\t")
+    assert "tier" not in df.columns
+
+
+def test_a_bad_tier_in_a_summarize_sheet_names_the_rule(tmp_path):
+    sheet = write(
+        tmp_path, "s.tsv", "gene_id\ttopic_ecosystem\ttier\nK00399\tEnergy\tb\n"
+    )
+    result = invoke(tmp_path, *CUSTOM_ONLY, "--sum_custom", sheet)
+    assert result.exit_code != 0
+    assert "'K00399'" in str(result.exception)

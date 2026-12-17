@@ -171,9 +171,9 @@ kill $(lsof -ti:5006)
 The DRAM Visualization Library uses a rules file to generate the figures. This rules file is a TSV rules file similar to the DRAM traits rules. Information on the general rules parsing can be found [on the DRAM Rules Parsing Page](https://dramit.readthedocs.io/en/latest/rules_parser.html). The rules files for the DRAM Visualization Library are in `src/dram_rules/data/` (e.g. `rules.tsv`). You can use this rule file as a template for your own rules. The rules file contains the following columns:
 
 
-| name | long_name | alias | rule | rule_options | group |
-|---|---|---|---|---|---|
-| Name to appear for x column of heatmap | Optional name to add to heatmap hover | Optional rule alias to allow aliasing one rule line to another to break it up | The actual rule | Optional JSON settings for the rule (see below) | The Group: one heatmap per Group, shown next to each other |
+| name | long_name | alias | rule | rule_options | group | tier |
+|---|---|---|---|---|---|---|
+| Name to appear for x column of heatmap | Optional name to add to heatmap hover | Optional rule alias to allow aliasing one rule line to another to break it up | The actual rule | Optional JSON settings for the rule (see below) | The Group: one heatmap per Group, shown next to each other | Optional Rule Tier: how much the rule itself is trusted, one uppercase letter with `A` most trusted (see below) |
 
 The label column is the first of `name`, `label` and `gene_id` in the sheet, the alias column the first of `alias`, `aliases` and `parent`, and the Group column the first of `group`, `topic_ecosystem` and `module`. A row with no `rule` is its own rule: its label is the Gene ID to look for.
 
@@ -188,6 +188,8 @@ tetrathionate => thiosulfate			K08357		Sulfur
 
 By default, rules evaluate as True/False (presence or absence). With `rule_options` `{"coverage":"steps"}`, a rule is instead shown as the percentage of its steps that are present: use it for pathways whose steps are separated by commas. `{"coverage":"subunits"}` does the same for subunits separated by ANDs (`&`). All rules in one group must use the same coverage setting. `{"include_when":{"all_columns_present":[...]}}` (or `all_columns_absent`) leaves a rule out entirely when the annotations don't have (or do have) the given columns.
 
+A rule's `tier` is the same for every genome, so the tables carry it as one `tier` column, blank for rules that aren't rated; the heatmap shows it on hover. Tiers can be added gradually: an empty tier means not rated, never `A`.
+
 The full rule language is described in [docs/rules_parser.md](docs/rules_parser.md), the functions available in rules (`percent`, `at_least`, `tax`, `filter_contains`, `count_rows`, ...) in [docs/rule_functions.md](docs/rule_functions.md), and how to write your own and load them with `--functions` in [docs/custom_rule_functions.md](docs/custom_rule_functions.md).
 
 ### Summarize Sheets
@@ -198,7 +200,7 @@ A Summarize Sheet is a rule sheet whose results are Gene Counts: for each genome
 |---|---|---|---|---|---|
 | The label, and the rule when there is no `rule` column | Optional | Optional | Optional | Optional | The Group |
 
-Any rule sheet works as a Summarize Sheet, with its columns found as for any [rule sheet](#rules-file). Coverage settings in `rule_options` are an error, since coverage is only reported per genome. A rule name repeated within one sheet is an error in any sheet.
+Any rule sheet works as a Summarize Sheet, with its columns found as for any [rule sheet](#rules-file). Coverage settings in `rule_options` are an error, since coverage is only reported per genome. A rule name repeated within one sheet is an error in any sheet. A sheet's `tier` column (see [Rules File](#rules-file)) is kept as a `tier` column in its worksheet and table, blank for rules that aren't rated; Derived Summarize Sheets have none, because each of their rows is a Gene ID that rules of different tiers may share.
 
 The sheets of one hand-written Summary Collection (topic or custom) are written together as `<collection>.xlsx`, one worksheet per sheet sorted by Group, header, subheader, module and label, and `<collection>.tsv`. A worksheet is named after its sheet: the `--topics` name (`assim`, `cell`, `energy`, `env`) or the custom file's name without its extension. So with `--sum`, the names of the `--sum_custom` files, and of the `--viz_custom` files, must make valid Excel worksheet names: at most 31 characters, none of `[]:*?/\`, and unique regardless of case. The run checks them before doing anything else. Each worksheet's columns are the label, `gene_description`, the Group (as `topic_ecosystem`, whatever the sheet calls it), `module`, `header` and `subheader`, those the sheet has, then one Gene Count column per genome. Every Summary Collection, derived ones included, orders its columns this way: the label, `gene_description`, `rule`, `topic_ecosystem`, `module`, `group`, `header`, `subheader`, then the Gene Counts. The `.tsv` has the same columns plus the worksheet name, as `sheet`, and keeps the sheets' row order. Other sheet columns (`notes`, `rule`, `alias`, ...) are dropped. If the sheets of one Collection use different label columns, the Collection labels its rows with `name`.
 

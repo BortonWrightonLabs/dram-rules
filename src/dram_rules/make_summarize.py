@@ -13,6 +13,7 @@ from typing import Literal
 import polars as pl
 from xlsxwriter import Workbook
 
+from dram_rules.definitions import TIER_COLUMN
 from dram_rules.hits import Hits
 from dram_rules.rule_parser.rules import (
     CompiledRules,
@@ -25,7 +26,7 @@ from dram_rules.rule_parser.rules import (
 logger = logging.getLogger("dram.rules")
 
 # Sheet columns a hand-written Summary Collection keeps, besides the label and Group.
-SUMMARY_COLUMNS = ["gene_description", "module", "header", "subheader"]
+SUMMARY_COLUMNS = ["gene_description", "module", "header", "subheader", TIER_COLUMN]
 # A hand-written Collection's Group column; distill's name for it.
 GROUP_COLUMN = "topic_ecosystem"
 # Every Collection's columns after the label, those present in this order, coarse
@@ -38,6 +39,7 @@ COLUMN_ORDER = [
     "group",
     "header",
     "subheader",
+    TIER_COLUMN,
 ]
 # A Collection table's worksheet names: the sheet each row comes from.
 SHEET_COLUMN = "sheet"
