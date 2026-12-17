@@ -1,29 +1,29 @@
-﻿name	rule	rule_options	topic_ecosystem
-phototroph	@PhototrophAllTypes		traits
-CO2-fixation	@CO2fixation		traits
-acetogen-or-acetate-oxidizer	@AcetogenOrAcetateOxidizer		traits
-hydrogen-metabolism	@HydrogenUse		traits
-obligate-fermenter	@Fermenter		traits
-aerobic	@Aerobe		traits
-microaerophillic	@Microaerophillic		traits
-dissimilatory-nitrogen-reduction	@Nreducer		traits
-dissimilatory-nitrate-reduction-to-ammonium (partial or full)	@DNRA		traits
-aerobic-ammonia-oxidizer	@AerobicAmmoniaOxidizer		traits
-nitrite-oxidizer	@NitriteOxidoreductase		traits
-comammox	@Comammox		traits
-anaerobic-ammonium-oxidation	@Annamox		traits
-nitrogen-fixer	@nitrogen-fixer		traits
-iron-reduction	@IronReduction		traits
-iron-oxidation	@IronOxidation		traits
-sulfate-reduction	@Sulfatereducer		traits
-non-sulfate-sulfur-reduction	@Non-sulfate-sulfur-reduction		traits
-sulfur-oxidizer	@sulfateoxidizer		traits
-hydrogenotrophic-methanogen	@hydrogenotrophic		traits
-acetoclastic-methanogen	@acetoclastic		traits
-methylotrophic-methanogen	@methylotroph		traits
-aerobic-methanotroph	@AerobicMethanotroph		traits
-anaerobic-methanotrophic-Archaea	@anaerobic-methanotrophic-Archaea		traits
-nitrite-oxidizer-or-nitrate-reducer	@NOxorRed		traits
-ammonia-or-methane-oxidizer	@AmmoniaMethaneOxidizer		traits
-probable-iron-reduction	@ProbIronReduction		traits
-methanogen or ANME	@Methanogen	{"include_when":{"all_columns_absent":["taxonomy"]}}	traits
+﻿name	rule	rule_options	topic_ecosystem	tier
+phototroph	@PhototrophAllTypes		traits	A
+CO2-fixation	@CO2fixation		traits	A
+acetogen-or-acetate-oxidizer	@AcetogenOrAcetateOxidizer		traits	A
+hydrogen-metabolism	@HydrogenUse		traits	A
+obligate-fermenter	@Fermenter		traits	A
+aerobic	@Aerobe		traits	A
+microaerophillic	@Microaerophillic		traits	A
+dissimilatory-nitrogen-reduction	@Nreducer		traits	A
+dissimilatory-nitrate-reduction-to-ammonium (partial or full)	@DNRA		traits	A
+aerobic-ammonia-oxidizer	@AerobicAmmoniaOxidizer		traits	A
+nitrite-oxidizer	@NitriteOxidoreductase		traits	A
+comammox	@Comammox		traits	A
+anaerobic-ammonium-oxidation	@Annamox		traits	A
+nitrogen-fixer	@nitrogen-fixer		traits	A
+iron-reduction	@IronReduction		traits	A
+iron-oxidation	@IronOxidation		traits	A
+sulfate-reduction	@Sulfatereducer		traits	A
+non-sulfate-sulfur-reduction	@Non-sulfate-sulfur-reduction		traits	A
+sulfur-oxidizer	@sulfateoxidizer		traits	A
+hydrogenotrophic-methanogen	@hydrogenotrophic		traits	A
+acetoclastic-methanogen	@acetoclastic		traits	A
+methylotrophic-methanogen	@methylotroph		traits	A
+aerobic-methanotroph	@AerobicMethanotroph		traits	A
+anaerobic-methanotrophic-Archaea	@anaerobic-methanotrophic-Archaea		traits	A
+nitrite-oxidizer-or-nitrate-reducer	@NOxorRed		traits	B
+ammonia-or-methane-oxidizer	@AmmoniaMethaneOxidizer		traits	B
+probable-iron-reduction	@ProbIronReduction		traits	B
+methanogen or ANME	@Methanogen	{"include_when":{"all_columns_absent":["taxonomy"]}}	traits	B
