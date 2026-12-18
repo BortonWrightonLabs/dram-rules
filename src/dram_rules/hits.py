@@ -25,7 +25,7 @@ from dram_rules.rule_parser.rules import (
     prepare_present_map_df,
 )
 
-logger = logging.getLogger("dram.rules")
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)

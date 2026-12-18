@@ -6,7 +6,7 @@ import polars as pl
 
 from dram_rules.definitions import DEFAULT_FASTA_COLUMN, SAMPLE_COLUMN_PREFIX
 
-logger = logging.getLogger("dram.viz")
+logger = logging.getLogger(__name__)
 
 # Non-sample columns that feature-count style mapping files can carry.
 MAPPING_META_COLUMNS = ["Chr", "Start", "End", "Strand", "Length", "KO", "Description"]

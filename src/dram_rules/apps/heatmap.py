@@ -359,11 +359,13 @@ class Dashboard(pn.viewable.Viewer):
     def taxonomy_label(self) -> pl.Expr:
         """Y label for "Show Taxonomy on Y Axis": "<rank> | <genome>", e.g.
         "g__Escherichia | genome1", so genomes sharing a taxon keep their own
-        rows. Genomes without that rank are labelled by genome alone."""
+        rows. Genomes without that rank, or with an empty one ("g__"), are
+        labelled by genome alone."""
         rank = list(TAXONOMY_RANKS_REGEX).index(self.tax_axis_rank.value)
         taxon = (
             pl.col("taxonomy").str.split(";").list.get(rank, null_on_oob=True)
         ).str.strip_chars()
+        taxon = pl.when(~taxon.str.contains(r"^[a-z]__$")).then(taxon)
         return pl.concat_str(taxon, pl.col("genome"), separator=" | ").fill_null(
             pl.col("genome")
         )

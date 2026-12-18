@@ -37,7 +37,7 @@ from dram_rules.rules_api import (
     default_functions,
 )
 
-logger = logging.getLogger("drams.rules")
+logger = logging.getLogger(__name__)
 
 COVERAGE_MODES = ("steps", "subunits")
 

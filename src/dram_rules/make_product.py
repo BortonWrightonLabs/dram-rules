@@ -27,7 +27,7 @@ from dram_rules.rule_parser.rules import (
     get_val_cols,
 )
 
-logger = logging.getLogger("dram.viz")
+logger = logging.getLogger(__name__)
 
 # Significant figures of abundances in the wide tables' row key.
 ABUNDANCE_SIG_FIGS = 10
