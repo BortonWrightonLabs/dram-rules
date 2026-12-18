@@ -48,14 +48,22 @@ def mapping_key(names: pl.Series, genes: pl.DataFrame) -> str:
         raise ValueError(
             f"Mapping file has repeated names in its first column '{names.name}'"
         )
-    if names.is_in(genes["query_id"].implode()).all():
+    not_genes = names.filter(~names.is_in(genes["query_id"].implode()))
+    not_genomes = names.filter(~names.is_in(genes["genome"].implode()))
+    if not_genes.is_empty():
         if genes.unique()["query_id"].is_duplicated().any():
             raise ValueError("A query_id in the annotations belongs to several genomes")
         return "query_id"
-    if names.is_in(genes["genome"].implode()).all():
+    if not_genomes.is_empty():
         return "genome"
+    # Report against whichever kind matched more names: that list holds the likely typos.
+    misses, kind = min((not_genes, "gene"), (not_genomes, "genome"), key=len)
+    listed = ", ".join(misses.head(5).cast(pl.String).to_list())
+    more = f" and {len(misses) - 5} more" if len(misses) > 5 else ""
     raise ValueError(
-        "First Column in Mapping file can't be mapped to raw annotation file either to query_id column (gene level) or input_fasta (fasta file name, stand in for genome)"
+        f"Mapping file's first column '{names.name}' must hold either gene names "
+        "(the annotations' query_id) or genome names (input_fasta, the input FASTA "
+        f"file names). Read as {kind} names, these don't match: {listed}{more}"
     )
 
 

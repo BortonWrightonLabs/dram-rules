@@ -128,6 +128,20 @@ def test_genome_mapping_drops_text_columns_and_counts_zeros_in_mean(tmp_path):
     assert value(genome, "mean_sample_abundance", name="Cyc2", genome="bin1") == 1.0
 
 
+def test_mapping_names_matching_nothing_are_named(tmp_path):
+    # bin2_9 is a typo for bin2_1: the run stops and says which name is wrong.
+    mapping = "Geneid\tS1\nbin1_1\t1\nbin1_2\t2\nbin2_9\t3\n"
+    (tmp_path / "rules.tsv").write_text(RULES)
+    result = invoke(
+        tmp_path, "--ecos", "none", "--viz_custom", str(tmp_path / "rules.tsv"),
+        mapping=mapping,
+    )  # fmt: skip
+    assert result.exit_code != 0
+    message = result.output
+    assert "bin2_9" in message and "bin1_1" not in message
+    assert "query_id" in message and "FASTA" in message
+
+
 def folders(tmp_path: Path, *names: str) -> list[Path]:
     """One new folder per name under `tmp_path`, for runs compared side by side."""
     for name in names:
