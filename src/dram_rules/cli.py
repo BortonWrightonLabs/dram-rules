@@ -38,7 +38,7 @@ VISUALIZE_ONLY_ECOS = {
     "default": ECOSYSTEMS["gut"],
 }
 
-logger = logging.getLogger("dram.rules")
+logger = logging.getLogger(__name__)
 
 
 def split_commas(ctx, param, value: str | None) -> list[Path]:

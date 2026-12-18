@@ -177,7 +177,7 @@ def test_not_strict_warns_once(tmp_path, tables, caplog):
         write(tmp_path, "common.tsv", COMMON),
         (),
     )
-    with caplog.at_level("WARNING", logger="dram.rules"):
+    with caplog.at_level("WARNING", logger="dram_rules"):
         [df] = make_summarize.derive_collection({"a": compiled}, {}, strict=False)
     assert len(caplog.records) == 1
     assert "2 Gene IDs" in caplog.text

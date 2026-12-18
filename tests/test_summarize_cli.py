@@ -379,22 +379,22 @@ def test_no_built_in_sheet_has_a_reserved_name():
 def test_summarize_skips_visualize_only_ecos_with_a_warning(
     tmp_path, ecosystems, caplog
 ):
-    with caplog.at_level("WARNING", logger="dram.rules"):
+    with caplog.at_level("WARNING", logger="dram_rules"):
         out = run(tmp_path, "--viz", "--sum", "--ecos", "gut,legacy")
     assert sorted(p.name for p in (out.parent / "visualize").iterdir()) == [
         "gut",
         "legacy",
     ]
     assert worksheets(out / "ecosystem_summary.xlsx") == {"gut"}
-    [warning] = [r for r in caplog.records if r.name == "dram.rules"]
+    [warning] = [r for r in caplog.records if r.name.startswith("dram_rules")]
     assert "legacy" in warning.getMessage()
 
 
 def test_summarize_skips_default_rather_than_reading_it_as_gut(tmp_path, caplog):
-    with caplog.at_level("WARNING", logger="dram.rules"):
+    with caplog.at_level("WARNING", logger="dram_rules"):
         out = run(tmp_path, "--sum", "--topics", "none", "--ecos", "default")
     assert not out.exists()
-    [warning] = [r for r in caplog.records if r.name == "dram.rules"]
+    [warning] = [r for r in caplog.records if r.name.startswith("dram_rules")]
     assert "default" in warning.getMessage()
 
 

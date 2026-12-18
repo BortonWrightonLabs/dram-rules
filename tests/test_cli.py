@@ -175,7 +175,7 @@ def test_mapping_file_wins_over_sample_columns(tmp_path, caplog):
     given, both = folders(tmp_path, "given", "both")
     expected = run(given, mapping=MAPPING)
     annotations = with_sample_columns(tmp_path, ANNOTATIONS, GENOME_MAPPING)
-    with caplog.at_level("WARNING", logger="dram.rules"):
+    with caplog.at_level("WARNING", logger="dram_rules"):
         got = run(both, annotations=annotations, mapping=MAPPING)
     assert same_tables(got, expected)
     assert "ignoring the Sample Columns ['sample:S1', 'sample:S2']" in caplog.text

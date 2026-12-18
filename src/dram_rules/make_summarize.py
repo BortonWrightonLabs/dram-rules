@@ -23,7 +23,7 @@ from dram_rules.rule_parser.rules import (
     walk,
 )
 
-logger = logging.getLogger("dram.rules")
+logger = logging.getLogger(__name__)
 
 # Sheet columns a hand-written Summary Collection keeps, besides the label and Group.
 SUMMARY_COLUMNS = ["gene_description", "module", "header", "subheader", TIER_COLUMN]
