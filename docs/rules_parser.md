@@ -204,6 +204,10 @@ EC:1.7.2.1
 
 Matching is case-insensitive, and an `EC:` prefix is optional on either side:
 `EC:1.7.2.1` in a rule matches `1.7.2.1` in the annotations, and the reverse.
+A CAZy family in a rule also matches `dbcan_id` hits on its subfamilies and
+model variants: `GH13` matches `GH13_26`, and `GH13;EC:3.2.1.68` matches a
+`GH13_26` gene whose `dbcan_sub_ec` is `3.2.1.68`. A subfamily in a rule
+(`GH13_26`) matches only that subfamily.
 Identifiers containing spaces or other characters outside the normal identifier
 syntax must be enclosed in backticks:
 

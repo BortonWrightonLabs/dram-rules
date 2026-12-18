@@ -146,6 +146,17 @@ def dbcan_ecs(col: str) -> pl.Expr:
     return _text(col).replace("-", None).str.replace_all(r":\d+", "").str.split(";")
 
 
+def cazy_families(col: str) -> pl.Expr:
+    """dbCAN hits, each subfamily or model variant also giving its CAZy family,
+    so family rules count it: "GH13_26;GT2_Glycos_transf_2" ->
+    ["GH13_26", "GT2_Glycos_transf_2", "GH13", "GT2"]."""
+    ids = split_on(";")(col)
+    families = ids.list.eval(pl.element().str.extract(r"^([A-Za-z]+\d+)_", 1))
+    return pl.concat_list(ids, families.list.drop_nulls()).list.unique(
+        maintain_order=True
+    )
+
+
 def cazy_ecs(col: str) -> pl.Expr:
     """EC numbers inside CAZy hit descriptions, written "(EC 3.2.1.4)" or "EC:3.2.1.4"."""
     return _text(col).str.replace_all(r"EC\s+", "EC:").str.extract_all(r"EC:[\d.\-]+")
@@ -164,7 +175,7 @@ ID_PARSERS = {
     "kofam_id": split_on("/"),
     "peptidase_family": split_on(";"),
     "merops_family": split_on(";"),
-    "dbcan_id": split_on(";"),
+    "dbcan_id": cazy_families,
     "dbcan_sub_id": split_on(";"),
     "dbcan_sub_substrate": split_on(";"),
     "camper_EC": find_all(EC_NUMBER),
