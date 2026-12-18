@@ -191,11 +191,14 @@ class TaxonomyFilterTests(unittest.TestCase):
         frame = self.frame.vstack(
             pl.DataFrame(
                 {
-                    "genome": ["g5"],
-                    "taxonomy": ["d__Bacteria;p__C"],
-                    "name": ["Trait"],
-                    "present": [True],
-                    "mean_sample_abundance": [5.0],
+                    "genome": ["g5", "g6"],
+                    "taxonomy": [
+                        "d__Bacteria;p__C",
+                        "d__Bacteria;p__C;c__D;o__E;f__F;g__;s__",
+                    ],
+                    "name": ["Trait", "Trait"],
+                    "present": [True, True],
+                    "mean_sample_abundance": [5.0, 6.0],
                 }
             )
         )
@@ -212,21 +215,30 @@ class TaxonomyFilterTests(unittest.TestCase):
         dashboard.tax_axis_filter.value = True
         dashboard.tax_axis_rank.value = "genus"
         dashboard.update_plot()
-        # g1 and g2 share a genus but keep their own rows; g5 has no genus.
+        # g1 and g2 share a genus but keep their own rows; g5 has no genus,
+        # and g6's genus is empty ("g__").
         self.assertEqual(
-            y_labels(), ["g__A | g1", "g__A | g2", "g__A | g3", "g__B | g4", "g5"]
+            y_labels(),
+            ["g__A | g1", "g__A | g2", "g__A | g3", "g__B | g4", "g5", "g6"],
         )
 
         dashboard.tax_axis_rank.value = "phylum"
         dashboard.update_plot()
         self.assertEqual(
             y_labels(),
-            ["p__A | g1", "p__A | g2", "p__A | g3", "p__B | g4", "p__C | g5"],
+            [
+                "p__A | g1",
+                "p__A | g2",
+                "p__A | g3",
+                "p__B | g4",
+                "p__C | g5",
+                "p__C | g6",
+            ],
         )
 
         dashboard.tax_axis_filter.value = False
         dashboard.update_plot()
-        self.assertEqual(y_labels(), ["g1", "g2", "g3", "g4", "g5"])
+        self.assertEqual(y_labels(), ["g1", "g2", "g3", "g4", "g5", "g6"])
 
     def test_initial_selection(self):
         dashboard = self.dashboard()
