@@ -133,6 +133,10 @@ def test_dbcan_sub_ec_parsing():
         ("dbcan_id", "GT2_Glycos_transf_2", ["GT2_Glycos_transf_2", "GT2"]),
         ("dbcan_id", "GH5", ["GH5"]),
         ("dbcan_id", "GH13; GH13_26", ["GH13", "GH13_26"]),
+        # Every *_EC column holds EC numbers, listed in ID_PARSERS or not.
+        ("dbcan_EC", "EC:3.1.1.6; EC:3.1.1.72", ["EC:3.1.1.6", "EC:3.1.1.72"]),
+        ("foo_EC", "EC:2.4.1.-; EC:3.1.1.6", ["EC:2.4.1.-", "EC:3.1.1.6"]),
+        ("kegg_EC", "EC:1.1.1.1 EC:4.2.2.n1", ["EC:1.1.1.1", "EC:4.2.2.n1"]),
         ("unknown_db_id", "abc123", ["abc123"]),
         ("unknown_db_acc", "XYZ0001.4", ["XYZ0001"]),
     ],

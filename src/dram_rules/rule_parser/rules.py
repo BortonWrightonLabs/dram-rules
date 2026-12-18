@@ -43,7 +43,7 @@ COVERAGE_MODES = ("steps", "subunits")
 
 # An EC number, partial ("3.2.1.-") or preliminary ("4.2.2.n1") included.
 EC_DIGITS = r"\d+\.[\d\-]+\.[\d\-]+\.n?[\d\-]+"
-EC_NUMBER = r"EC:\d+\.\d+\.\d+\.\d+"
+EC_NUMBER = rf"EC:{EC_DIGITS}"
 PFAM = r"PF\d{5}"
 
 # Extra identifiers built by joining ids from several columns with ";".
@@ -178,9 +178,6 @@ ID_PARSERS = {
     "dbcan_id": cazy_families,
     "dbcan_sub_id": split_on(";"),
     "dbcan_sub_substrate": split_on(";"),
-    "camper_EC": find_all(EC_NUMBER),
-    "kegg_EC": find_all(EC_NUMBER),
-    "kofam_EC": find_all(EC_NUMBER),
     "cazy_subfam_ec": find_all(EC_DIGITS),
     "pfam_hits": find_all(PFAM),
     "pfam_id": find_all(PFAM),
@@ -196,7 +193,7 @@ ID_PARSERS = {
 }
 
 # Fallbacks for columns not listed above, by name suffix, then for anything else.
-SUFFIX_PARSERS = {"_acc": without_version}
+SUFFIX_PARSERS = {"_acc": without_version, "_EC": find_all(EC_NUMBER)}
 DEFAULT_PARSER = whole_cell
 
 
