@@ -5,7 +5,7 @@ import functools
 import json
 import logging
 import operator
-from collections.abc import Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, ClassVar, Literal
@@ -1546,29 +1546,28 @@ def _available_rules(compiled: CompiledRules, columns: set[str]) -> dict[str, Ex
     return available
 
 
-def get_val_cols(df, allow_multiple=False):
-    cols = []
-    if "coverage_percentage" in df.columns:
-        cols.append("coverage_percentage")
-    if "present" in df.columns:
-        cols.append("present")
-    if "value" in df.columns:
-        cols.append("value")
-    if not cols:
-        raise RuleError(
-            f"Rules parsing problem, can't determine check_col for dataframe rules: {df}. File github issue"
-        )
-    # it doesn't matter how many in cols if we allow_multiple and len > 0, so we return
-    if allow_multiple:
-        return cols
-    # if we don't allow multiple, and we have multiple, we raise RuleError
-    if len(cols) > 1:
-        raise RuleError(
-            "In rule sheet, all rules inside a single group must use the same"
-            " rule_options coverage (steps, subunits, or none)."
-        )
-    # if we expect a single return, we extract it and return
-    return cols[0]
+@dataclass(frozen=True, eq=False)
+class RuleResults(Mapping[str, pl.DataFrame]):
+    """A sheet's rules evaluated at one Evaluation Level: one frame per Group,
+    keyed by the Group's value, in sheet order. It names the frames' columns,
+    so readers don't need to look for them."""
+
+    groups: dict[str, pl.DataFrame]
+    # Per Group: its Presence ("present") or Coverage ("coverage_percentage")
+    # column; "gene_count" at the gene level.
+    value_cols: dict[str, str]
+    # sample_abundance, mean_sample_abundance, or the gene level's abundance
+    # struct; None without abundances.
+    abundance: str | None = None
+
+    def __getitem__(self, group: str) -> pl.DataFrame:
+        return self.groups[group]
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self.groups)
+
+    def __len__(self) -> int:
+        return len(self.groups)
 
 
 def evaluate(
@@ -1583,7 +1582,7 @@ def evaluate(
     additional_cols: list[str] | None = None,
     abundance_col: str | None = None,
     gene_abundances: pl.DataFrame | None = None,
-) -> dict[str, pl.DataFrame]:
+) -> RuleResults:
     """Evaluate every rule of `compiled` at an Evaluation Level.
 
     Args:
@@ -1610,8 +1609,8 @@ def evaluate(
             genomes.
 
     Returns:
-        One frame per Group, keyed by the Group's value. Rules left out by their
-        `include_when` are absent; a Group with no rules left is absent.
+        One frame per Group. Rules left out by their `include_when` are absent;
+        a Group with no rules left is absent.
     """
     if level not in EVALUATION_LEVELS:
         raise ValueError(f"level must be one of {EVALUATION_LEVELS}, got {level!r}")
@@ -1708,7 +1707,7 @@ def _evaluate_genes(
     label_col: str,
     additional_cols: list[str] | None,
     abundances: pl.DataFrame | None,
-) -> dict[str, pl.DataFrame]:
+) -> RuleResults:
     """Gene Counts: evaluate each gene, then count per genome the genes where
     the rule holds; with `abundances`, also sum those genes' abundance per
     sample. One genome at a time, so the per-gene arrays stay small (all genes
@@ -1785,7 +1784,9 @@ def _evaluate_genes(
         dfs[group] = _with_rule_columns(
             df, compiled, group_col, label_col, additional_cols
         )
-    return dfs
+    return RuleResults(
+        dfs, dict.fromkeys(dfs, "gene_count"), "abundance" if samples else None
+    )
 
 
 def _evaluate_units(
@@ -1799,7 +1800,7 @@ def _evaluate_units(
     additional_cols: list[str] | None = None,
     anno_df: pl.DataFrame | None = None,
     value_col: str | None = None,
-) -> dict[str, pl.DataFrame]:
+) -> RuleResults:
     """Presence or Coverage per genome or sample, with abundance from
     `anno_df[value_col]` when given."""
     ev = Evaluator(
@@ -1808,9 +1809,12 @@ def _evaluate_units(
         sample_col=sample_col,
         annotations=annotations,
     )
-    dfs = {}
+    dfs, value_cols = {}, {}
     rules = _available_rules(compiled, ev.columns)
     for group, names in _rules_by_group(compiled, group_col, label_col, rules):
+        # One coverage mode per Group, checked when the sheet was compiled.
+        coverage = any(coverage_mode(compiled.rule_options.get(rn, {})) for rn in names)
+        check_col = "coverage_percentage" if coverage else "present"
         frames = []
         for rn in names:
             options = compiled.rule_options.get(rn, {})
@@ -1848,7 +1852,6 @@ def _evaluate_units(
                 hit_df, on=sample_col, how="left", validate="1:1", maintain_order="left"
             )
             if anno_df is not None:
-                check_col = get_val_cols(out)
                 out = out.join(
                     # Sum the abundance of this rule's hits per sample,
                     anno_df.filter(pl.col("hit").is_in(features))
@@ -1867,4 +1870,5 @@ def _evaluate_units(
             dfs[group] = _with_rule_columns(
                 pl.concat(frames), compiled, group_col, label_col, additional_cols
             )
-    return dfs
+            value_cols[group] = check_col
+    return RuleResults(dfs, value_cols, value_col)

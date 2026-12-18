@@ -485,10 +485,10 @@ def test_trna_rows_leave_meta_and_taxonomy_alone(tmp_path):
     compiled = load_sheet(tmp_path / "rules.tsv", None, ())
     hits = Hits.load(tmp_path / "anno.tsv", [compiled], trna=tmp_path / "trna.tsv")
     [result] = visualize({tmp_path: (tmp_path / "rules.tsv", compiled)}, hits).values()
-    dfs = result["dfs"]["genome"]
-    assert dfs["Meta"].select("genome", "name", "value").rows() == [
+    assert result["meta"].select("genome", "name", "value").rows() == [
         ("bin1", "Completeness", 90.5)
     ]
+    dfs = result["dfs"]["genome"]
     assert dfs["G1"].select("taxonomy", "present").rows() == [
         ("d__Archaea;p__Halo", True)
     ]
@@ -618,6 +618,7 @@ def test_port_without_dashboard_errors(tmp_path):
 
 def test_wide_table_rows_ignore_float_noise_in_abundance(tmp_path):
     from dram_rules.make_product import write_tables
+    from dram_rules.rule_parser.rules import RuleResults
 
     # The same rule's mean abundance, summed in two orders: 0.1 + 0.2 != 0.3.
     df = pl.DataFrame(
@@ -628,7 +629,8 @@ def test_wide_table_rows_ignore_float_noise_in_abundance(tmp_path):
             "mean_sample_abundance": [0.1 + 0.2, 0.3],
         }
     )
-    write_tables({"genome": {"G1": df}}, tmp_path)
+    results = RuleResults({"G1": df}, {"G1": "present"}, "mean_sample_abundance")
+    write_tables({"genome": results}, tmp_path)
     wide = pl.read_csv(tmp_path / "df_genome.tsv", separator="\t")
     assert wide.to_dicts() == [
         {"name": "Mcr", "mean_sample_abundance": 0.3, "bin1": True, "bin2": False}
