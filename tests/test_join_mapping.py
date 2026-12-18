@@ -48,8 +48,19 @@ def test_genome_mapping_gives_each_gene_its_genome_abundance(tmp_path):
 
 def test_names_matching_neither_genes_nor_genomes_fail(tmp_path):
     mapping = write(tmp_path, "Geneid\tS1\nbin1_1\t1\nbin9_9\t2\n")
-    with pytest.raises(ValueError, match="can't be mapped"):
+    with pytest.raises(ValueError, match="don't match: bin9_9$"):
         join_mapping(ANNOTATIONS, mapping)
+
+
+def test_unmatched_names_listed_five_at_most(tmp_path):
+    # Every name matches neither genes nor genomes.
+    names = [f"bin1_{i}x" for i in range(8)]
+    mapping = write(tmp_path, "Geneid\tS1\n" + "".join(f"{n}\t1\n" for n in names))
+    with pytest.raises(ValueError) as error:
+        join_mapping(ANNOTATIONS, mapping)
+    message = str(error.value)
+    assert sum(n in message for n in names) == 5
+    assert "and 3 more" in message
 
 
 def test_a_sample_column_already_in_the_annotations_fails(tmp_path):

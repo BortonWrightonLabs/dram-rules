@@ -14,7 +14,7 @@ import polars as pl
 
 from dram_rules.rules_api import (
     Column,
-    Group,
+    GeneSet,
     Op,
     PerSample,
     RowFilter,
@@ -24,18 +24,18 @@ from dram_rules.rules_api import (
 
 
 @rule_function
-def percent(n: int, group: Group) -> PerSample:
-    """At least `n` percent of the group's parts are present."""
-    return group.present.mean(axis=1) >= n / 100.0
+def percent(n: int, genes: GeneSet) -> PerSample:
+    """At least `n` percent of the set's parts are present."""
+    return genes.present.mean(axis=1) >= n / 100.0
 
 
 @rule_function
 def at_least(
-    n: int, group: Group, mode: Literal["PRESENCE", "COUNTS"] = "PRESENCE"
+    n: int, genes: GeneSet, mode: Literal["PRESENCE", "COUNTS"] = "PRESENCE"
 ) -> PerSample:
-    """PRESENCE: at least `n` of the group's parts are present.
+    """PRESENCE: at least `n` of the set's parts are present.
     COUNTS: the parts' hit counts add up to at least `n`."""
-    hits = group.counts if mode == "COUNTS" else group.present
+    hits = genes.counts if mode == "COUNTS" else genes.present
     return hits.sum(axis=1) >= n
 
 

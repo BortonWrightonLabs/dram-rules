@@ -156,7 +156,7 @@ def test_matching_is_plain_text_unless_regex():
     assert evaluate(regex, annotations=annotations) == [True, True]
 
 
-# --- gene groups -------------------------------------------------------------
+# --- gene sets ---------------------------------------------------------------
 
 
 @pytest.mark.parametrize("mode", ["COUNTS", "counts"])
@@ -281,7 +281,7 @@ def test_group_mixing_coverage_settings_is_an_error():
         ("count_rows(ge, 1)", "use >="),
         ("at_least(2, [K1], nope=1)", "unknown keyword"),
         ("at_least(2, [K1], COUNTS, 4)", "too many arguments"),
-        ("at_least(2)", "missing argument 'group'"),
+        ("at_least(2)", "missing argument 'genes'"),
         ("at_lest(2, [K1])", "Did you mean at_least"),
         (
             "at_least(2, PRESENCE, [K1, K2])",
@@ -352,11 +352,11 @@ def test_user_functions_file(tmp_path):
         tmp_path,
         """
         import polars as pl
-        from dram_rules.rules_api import Column, Group, Op, PerSample, RowFilter, Rows, rule_function
+        from dram_rules.rules_api import Column, GeneSet, Op, PerSample, RowFilter, Rows, rule_function
 
         @rule_function
-        def majority(group: Group) -> PerSample:
-            return group.present.mean(axis=1) > 0.5
+        def majority(genes: GeneSet) -> PerSample:
+            return genes.present.mean(axis=1) > 0.5
 
         @rule_function
         def filter_high(col: Column, value: float = 1.5) -> RowFilter:
@@ -402,11 +402,11 @@ def test_user_function_clashing_with_builtin(tmp_path):
     path = write_functions(
         tmp_path,
         """
-        from dram_rules.rules_api import Group, PerSample, rule_function
+        from dram_rules.rules_api import GeneSet, PerSample, rule_function
 
         @rule_function
-        def percent(group: Group) -> PerSample:
-            return group.present.any(axis=1)
+        def percent(genes: GeneSet) -> PerSample:
+            return genes.present.any(axis=1)
         """,
     )
     with pytest.raises(RuleFunctionError, match="already defined"):
@@ -522,17 +522,17 @@ def test_rejected_function_definitions(tmp_path, code, message):
             "returned ndarray of shape (2,). A row filter is a Polars expression",
         ),
         (
-            "def anyof(group: Group) -> PerSample:\n    return group.present.any()",
+            "def anyof(genes: GeneSet) -> PerSample:\n    return genes.present.any()",
             "anyof([K1, K2])",
             "returned a single value (np.True_); expected one value per sample (an array of length 2)",
         ),
         (
-            "def words(group: Group) -> PerSample:\n    return np.array(['yes', 'no'])",
+            "def words(genes: GeneSet) -> PerSample:\n    return np.array(['yes', 'no'])",
             "words([K1, K2])",
             "returned values of type <U3; expected numbers or True/False",
         ),
         (
-            "def ratio(group: Group) -> PerSample:\n    return np.array([1.0, np.nan])",
+            "def ratio(genes: GeneSet) -> PerSample:\n    return np.array([1.0, np.nan])",
             "not(ratio([K1, K2]))",
             "returned NaN for sample g2; expected numbers or True/False",
         ),
@@ -542,7 +542,7 @@ def test_wrong_results_are_explained(tmp_path, body, rule, message):
     path = write_functions(
         tmp_path,
         "import numpy as np\nimport polars as pl\n"
-        "from dram_rules.rules_api import Column, Group, PerSample, RowFilter, rule_function\n"
+        "from dram_rules.rules_api import Column, GeneSet, PerSample, RowFilter, rule_function\n"
         "@rule_function\n" + body + "\n",
     )
     annotations = pl.DataFrame({"genome": SAMPLES, "score": [2.0, 0.0]})
@@ -577,10 +577,10 @@ def test_user_function_returning_wrong_shape(tmp_path):
         tmp_path,
         """
         import numpy as np
-        from dram_rules.rules_api import Group, PerSample, rule_function
+        from dram_rules.rules_api import GeneSet, PerSample, rule_function
 
         @rule_function
-        def broken(group: Group) -> PerSample:
+        def broken(genes: GeneSet) -> PerSample:
             return np.array([True])
         """,
     )

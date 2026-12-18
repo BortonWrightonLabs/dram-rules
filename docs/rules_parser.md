@@ -337,7 +337,7 @@ at_least(2, [Cyc2_repCluster1, Cyc2_repCluster2], mode=COUNTS)
   `tax(g__Methanosarcina)`.
 - Comparisons are written `>=`, `>`, `<=`, `<`, `==`, or `!=`.
 - True/false arguments accept `true` or `false` (also `yes`/`no`), in any case.
-- A function argument that takes a gene group or sub-rule accepts any
+- A function argument that takes a gene set or sub-rule accepts any
   expression, including aliases.
 
 The functions themselves, their arguments, and examples are listed in
