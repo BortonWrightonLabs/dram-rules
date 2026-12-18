@@ -71,7 +71,7 @@ now pre-commit will run automatically on git commit, but you can run it manually
 pre-commit run --all-files
 ```
 
-PRs into `main` are squash merged, so the PR title is the commit title, and the `pr-title` check requires a [Conventional Commit](https://www.conventionalcommits.org/) one. The changelog is built from these commits by [git-cliff](https://git-cliff.org) (2.14.1+, `cliff.toml`):
+PRs into `main` land with a merge commit unless squashed or rebased, so every commit on the branch needs a [Conventional Commit](https://www.conventionalcommits.org/) message. The `pr-title` check requires a conventional PR title too, which a squash merge uses as its commit title. The changelog is built from these commits, leaving out merge commits, by [git-cliff](https://git-cliff.org) (2.14.1+, `cliff.toml`):
 
 - `rules:` is for changes to the built-in rule sheets (`src/dram_rules/data/`), such as `rules: update antibiotic rules for gut`. They get their own Rules section.
 - `style:` is for formatting only and stays out of the changelog. A formatting commit with another type can be listed in `.git-blame-ignore-revs`, which git-cliff and `git blame` both skip.
