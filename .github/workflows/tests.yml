@@ -14,7 +14,6 @@ on:
       - "LICENSE"
       - "cliff.toml"
       - ".pre-commit-config.yaml"
-      - ".github/workflows/pr-title.yml"
       - ".github/workflows/pre-commit.yml"
   pull_request:
     branches:

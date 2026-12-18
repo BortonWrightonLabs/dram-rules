@@ -66,7 +66,7 @@ commit_preprocessors = [
     { pattern = '(?m)^Co-authored-by: .*$', replace = "" },
     { pattern = '\(#(\d+)\)', replace = "([#${1}](https://github.com/BortonWrightonLabs/dram-rules/pull/${1}))" },
 ]
-# One group per type .github/workflows/pr-title.yml allows (the conventional types).
+# One group per conventional type; a commit matching none is left out of the changelog.
 commit_parsers = [
     { message = "^feat", group = "Features" },
     { message = "^fix", group = "Bug Fixes" },
