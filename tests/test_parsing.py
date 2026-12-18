@@ -120,6 +120,23 @@ def test_dbcan_sub_ec_parsing():
             ["fluoroquinolone antibiotic", "tetracycline antibiotic"],
         ),
         ("rgi_aro", "3000777", ["3000777"]),
+        # Split ids lose the spaces DRAM writes after separators.
+        ("peptidase_family", "M1; M2", ["M1", "M2"]),
+        # Whole EC numbers only, from DRAM1's "_or_"-joined cells.
+        (
+            "cazy_subfam_ec",
+            "3.2.1.17,3.2.1.17_or_4.2.2.n1",
+            ["3.2.1.17", "3.2.1.17", "4.2.2.n1"],
+        ),
+        # A subfamily or model variant also counts for its CAZy family.
+        ("dbcan_id", "GH13_26", ["GH13_26", "GH13"]),
+        ("dbcan_id", "GT2_Glycos_transf_2", ["GT2_Glycos_transf_2", "GT2"]),
+        ("dbcan_id", "GH5", ["GH5"]),
+        ("dbcan_id", "GH13; GH13_26", ["GH13", "GH13_26"]),
+        # Every *_EC column holds EC numbers, listed in ID_PARSERS or not.
+        ("dbcan_EC", "EC:3.1.1.6; EC:3.1.1.72", ["EC:3.1.1.6", "EC:3.1.1.72"]),
+        ("foo_EC", "EC:2.4.1.-; EC:3.1.1.6", ["EC:2.4.1.-", "EC:3.1.1.6"]),
+        ("kegg_EC", "EC:1.1.1.1 EC:4.2.2.n1", ["EC:1.1.1.1", "EC:4.2.2.n1"]),
         ("unknown_db_id", "abc123", ["abc123"]),
         ("unknown_db_acc", "XYZ0001.4", ["XYZ0001"]),
     ],
@@ -173,6 +190,26 @@ def test_ec_prefix_fallback(column, annotation, feature):
 
     assert parsed.rows() == [("gene1", feature)]
     assert annotations[column][0] == annotation
+
+
+def test_dbcan_subfamily_matches_family_ec_rule():
+    annotations = pl.DataFrame(
+        {
+            "query_id": ["gene1"],
+            "dbcan_id": ["GH13_26"],
+            "dbcan_sub_ec": ["3.2.1.68:75"],
+        }
+    )
+    parsed = prepare_present_map_df(
+        annotations,
+        count_col="query_id",
+        besthit_cols=list(ID_PARSERS),
+        needed_features={"GH13;EC:3.2.1.68", "GH13_26;EC:3.2.1.68"},
+    )
+    assert set(parsed.rows()) == {
+        ("gene1", "GH13;EC:3.2.1.68"),
+        ("gene1", "GH13_26;EC:3.2.1.68"),
+    }
 
 
 def test_dbcan_compound_ec_fallback():

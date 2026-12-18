@@ -41,7 +41,9 @@ logger = logging.getLogger("drams.rules")
 
 COVERAGE_MODES = ("steps", "subunits")
 
-EC_NUMBER = r"EC:\d+\.\d+\.\d+\.\d+"
+# An EC number, partial ("3.2.1.-") or preliminary ("4.2.2.n1") included.
+EC_DIGITS = r"\d+\.[\d\-]+\.[\d\-]+\.n?[\d\-]+"
+EC_NUMBER = rf"EC:{EC_DIGITS}"
 PFAM = r"PF\d{5}"
 
 # Extra identifiers built by joining ids from several columns with ";".
@@ -98,22 +100,18 @@ def _text(col: str) -> pl.Expr:
 
 
 def split_on(sep: str):
-    """Parser for cells holding ids separated by `sep`, e.g. "K00001,K00002"."""
-    return lambda col: _text(col).str.split(sep)
+    """Parser for cells holding ids separated by `sep`, with or without spaces
+    around them: "K00001,K00002", or "fluoroquinolone antibiotic; tetracycline
+    antibiotic" as RGI writes it."""
+    return lambda col: (
+        _text(col).str.split(sep).list.eval(pl.element().str.strip_chars())
+    )
 
 
 def find_all(pattern: str):
     """Parser whose ids are every match of the regex `pattern` in the cell.
     Note: Polars returns the *whole* match and ignores capture groups."""
     return lambda col: _text(col).str.extract_all(pattern)
-
-
-def split_stripped(sep: str):
-    """Parser for ids separated by `sep` with spaces around them, as RGI writes
-    "fluoroquinolone antibiotic; tetracycline antibiotic"."""
-    return lambda col: (
-        _text(col).str.split(sep).list.eval(pl.element().str.strip_chars())
-    )
 
 
 def aro_numbers(col: str) -> pl.Expr:
@@ -148,6 +146,17 @@ def dbcan_ecs(col: str) -> pl.Expr:
     return _text(col).replace("-", None).str.replace_all(r":\d+", "").str.split(";")
 
 
+def cazy_families(col: str) -> pl.Expr:
+    """dbCAN hits, each subfamily or model variant also giving its CAZy family,
+    so family rules count it: "GH13_26;GT2_Glycos_transf_2" ->
+    ["GH13_26", "GT2_Glycos_transf_2", "GH13", "GT2"]."""
+    ids = split_on(";")(col)
+    families = ids.list.eval(pl.element().str.extract(r"^([A-Za-z]+\d+)_", 1))
+    return pl.concat_list(ids, families.list.drop_nulls()).list.unique(
+        maintain_order=True
+    )
+
+
 def cazy_ecs(col: str) -> pl.Expr:
     """EC numbers inside CAZy hit descriptions, written "(EC 3.2.1.4)" or "EC:3.2.1.4"."""
     return _text(col).str.replace_all(r"EC\s+", "EC:").str.extract_all(r"EC:[\d.\-]+")
@@ -166,13 +175,10 @@ ID_PARSERS = {
     "kofam_id": split_on("/"),
     "peptidase_family": split_on(";"),
     "merops_family": split_on(";"),
-    "dbcan_id": split_on(";"),
+    "dbcan_id": cazy_families,
     "dbcan_sub_id": split_on(";"),
     "dbcan_sub_substrate": split_on(";"),
-    "camper_EC": find_all(EC_NUMBER),
-    "kegg_EC": find_all(EC_NUMBER),
-    "kofam_EC": find_all(EC_NUMBER),
-    "cazy_subfam_ec": find_all(r"[\d.\-]+"),
+    "cazy_subfam_ec": find_all(EC_DIGITS),
     "pfam_hits": find_all(PFAM),
     "pfam_id": find_all(PFAM),
     "cazy_hits": cazy_ecs,
@@ -181,13 +187,13 @@ ID_PARSERS = {
     # CARD's MMseqs2 hits name the ARO number only inside the description.
     "card_description": aro_numbers,
     # RGI joins several values with "; ".
-    "rgi_amr_gene_family": split_stripped(";"),
-    "rgi_drug_class": split_stripped(";"),
-    "rgi_resistance_mechanism": split_stripped(";"),
+    "rgi_amr_gene_family": split_on(";"),
+    "rgi_drug_class": split_on(";"),
+    "rgi_resistance_mechanism": split_on(";"),
 }
 
 # Fallbacks for columns not listed above, by name suffix, then for anything else.
-SUFFIX_PARSERS = {"_acc": without_version}
+SUFFIX_PARSERS = {"_acc": without_version, "_EC": find_all(EC_NUMBER)}
 DEFAULT_PARSER = whole_cell
 
 
