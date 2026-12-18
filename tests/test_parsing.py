@@ -1,8 +1,11 @@
+import re
 from pathlib import Path
 
 import polars as pl
 import pytest
 
+from dram_rules.cli import COMMON_RULES, ECOSYSTEMS, TRAITS_SHEET, VISUALIZE_ONLY_ECOS
+from dram_rules.make_summarize import SUMMARIZE_SHEETS_DIR, TOPICS, load_rule_sheet
 from dram_rules.rule_parser.rules import (
     ID_PARSERS,
     CompiledRules,
@@ -133,6 +136,17 @@ def test_dbcan_sub_ec_parsing():
         ("dbcan_id", "GT2_Glycos_transf_2", ["GT2_Glycos_transf_2", "GT2"]),
         ("dbcan_id", "GH5", ["GH5"]),
         ("dbcan_id", "GH13; GH13_26", ["GH13", "GH13_26"]),
+        # A TCDB hit, its TC number, and the TC number's subfamily and family.
+        (
+            "tcdb_id",
+            "2.A.7.1.6-O31792",
+            ["2.A.7.1.6-O31792", "2.A.7.1.6", "2.A.7.1", "2.A.7"],
+        ),
+        (
+            "tcdb_id",
+            "3.A.1.32.4-WP_109207852",
+            ["3.A.1.32.4-WP_109207852", "3.A.1.32.4", "3.A.1.32", "3.A.1"],
+        ),
         # Every *_EC column holds EC numbers, listed in ID_PARSERS or not.
         ("dbcan_EC", "EC:3.1.1.6; EC:3.1.1.72", ["EC:3.1.1.6", "EC:3.1.1.72"]),
         ("foo_EC", "EC:2.4.1.-; EC:3.1.1.6", ["EC:2.4.1.-", "EC:3.1.1.6"]),
@@ -210,6 +224,46 @@ def test_dbcan_subfamily_matches_family_ec_rule():
         ("gene1", "GH13;EC:3.2.1.68"),
         ("gene1", "GH13_26;EC:3.2.1.68"),
     }
+
+
+@pytest.mark.parametrize(
+    "rule_id, matches",
+    [
+        ("2.A.7.1", True),
+        ("2.A.7.1.6", True),
+        ("2.A.7.1.6-O31792", True),
+        ("2.A.7.1.5", False),
+        ("2.A", False),
+    ],
+)
+def test_tcdb_rule_ids_match_hit_and_parents(rule_id, matches):
+    annotations = pl.DataFrame({"query_id": ["gene1"], "tcdb_id": ["2.A.7.1.6-O31792"]})
+    parsed = prepare_present_map_df(
+        annotations,
+        count_col="query_id",
+        besthit_cols=list(ID_PARSERS),
+        needed_features={rule_id},
+    )
+    assert (parsed.height == 1) is matches
+
+
+def test_built_in_tcdb_ids_are_written_as_dram_writes_them():
+    # DRAM writes "<TC number>-<accession>"; "2.A.6.2.7_P24177" never matched.
+    tcdb_shaped = re.compile(r"^\d+\.[A-Z]\.\d+")
+    valid = re.compile(r"^\d+\.[A-Z]\.\d+(\.\d+)*(-\S+)?$")
+    sheets = [
+        *ECOSYSTEMS.values(),
+        *VISUALIZE_ONLY_ECOS.values(),
+        TRAITS_SHEET,
+        *(SUMMARIZE_SHEETS_DIR / name for name in TOPICS.values()),
+    ]
+    bad = {
+        (sheet.name, gene_id)
+        for sheet in sheets
+        for gene_id in load_rule_sheet(sheet, COMMON_RULES, ()).needed_features_raw
+        if tcdb_shaped.match(gene_id) and not valid.match(gene_id)
+    }
+    assert not bad
 
 
 def test_dbcan_compound_ec_fallback():
