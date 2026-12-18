@@ -8,12 +8,12 @@ docs/custom_rule_functions.md for a guide, and docs/rules_parser.md for the rule
 
 Example::
 
-    from dram_rules.rules_api import Group, PerSample, rule_function
+    from dram_rules.rules_api import GeneSet, PerSample, rule_function
 
 
     @rule_function
-    def majority(group: Group) -> PerSample:
-        return group.present.mean(axis=1) > 0.5
+    def majority(genes: GeneSet) -> PerSample:
+        return genes.present.mean(axis=1) > 0.5
 """
 
 from __future__ import annotations
@@ -38,7 +38,7 @@ __all__ = [
     "ArgKind",
     "Column",
     "FunctionRegistry",
-    "Group",
+    "GeneSet",
     "Op",
     "PerSample",
     "RowFilter",
@@ -115,8 +115,8 @@ _OPERATORS: dict[str, Callable[[Any, Any], Any]] = {
 
 
 @dataclass(frozen=True, eq=False)
-class Group:
-    """The parts of a gene group such as ``[a, b, c]`` or ``[a | b | c]``.
+class GeneSet:
+    """The parts of a gene set such as ``[a, b, c]`` or ``[a | b | c]``.
 
     Attributes:
         counts: ``(n_samples, n_parts)`` hit counts. A compound part like
@@ -199,7 +199,7 @@ class ArgKind(enum.Enum):
     COLUMN = "column name"
     OP = "comparison operator"
     PER_SAMPLE = "per-sample value"
-    GROUP = "gene group"
+    GENE_SET = "gene set"
     ROW_FILTER = "row filter"
 
     @property
@@ -208,7 +208,7 @@ class ArgKind(enum.Enum):
         return self in _EXPRESSION_KINDS
 
 
-_EXPRESSION_KINDS = {ArgKind.PER_SAMPLE, ArgKind.GROUP, ArgKind.ROW_FILTER}
+_EXPRESSION_KINDS = {ArgKind.PER_SAMPLE, ArgKind.GENE_SET, ArgKind.ROW_FILTER}
 
 _HINT_KINDS = {
     int: ArgKind.INT,
@@ -218,7 +218,7 @@ _HINT_KINDS = {
     Column: ArgKind.COLUMN,
     Op: ArgKind.OP,
     PerSample: ArgKind.PER_SAMPLE,
-    Group: ArgKind.GROUP,
+    GeneSet: ArgKind.GENE_SET,
     RowFilter: ArgKind.ROW_FILTER,
 }
 

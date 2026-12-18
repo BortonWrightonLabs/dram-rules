@@ -9,8 +9,8 @@ own, see [Writing Custom Rule Functions](custom_rule_functions.md).
 
 | Function | Kind | Purpose |
 | --- | --- | --- |
-| `percent(n, group)` | per-sample | At least `n`% of a group's parts are present. |
-| `at_least(n, group, mode=PRESENCE)` | per-sample | At least `n` parts present, or at least `n` matching genes. |
+| `percent(n, genes)` | per-sample | At least `n`% of a gene set's parts are present. |
+| `at_least(n, genes, mode=PRESENCE)` | per-sample | At least `n` parts present, or at least `n` matching genes. |
 | `tax(label, regex=false)` | per-sample, reads rows | A sample's taxonomy contains `label`. |
 | `count_rows(op, n)` | per-sample, reads rows | The number of annotation rows compares to `n`. |
 | `sum_column(col, op, value)` | per-sample, reads rows | A column's total compares to `value`. |
@@ -30,15 +30,15 @@ mapping file or Sample Columns. Summarize (`dram-rules --summarize`) instead eva
 on its own and reports the Gene Count: the number of a genome's genes where the
 rule holds (and, with a mapping file, its Gene Abundance per sample over those
 genes). There, functions that read rows see only that gene's annotation
-row, and a gene group's parts count only when they are on that same gene.
+row, and a gene set's parts count only when they are on that same gene.
 
 In the signatures below, `op` is a comparison: `>=`, `>`, `<=`, `<`, `==`, or
 `!=`. `col` is the name of an annotation column. Arguments with a default, such
 as `regex=false`, are optional and given by keyword.
 
-## Gene Groups
+## Gene Sets
 
-`percent` and `at_least` take a **gene group**: a bracketed list whose parts
+`percent` and `at_least` take a **gene set**: a bracketed list whose parts
 are separated by commas or by `|`. Each part is counted separately:
 
 ```text
@@ -55,9 +55,9 @@ as 1 when the expression is true and 0 otherwise.
 
 ## Per-Sample Functions
 
-### `percent(n, group)`
+### `percent(n, genes)`
 
-True when at least `n` percent of the group's parts are present. `n` is an
+True when at least `n` percent of the set's parts are present. `n` is an
 integer percentage.
 
 ```text
@@ -65,11 +65,11 @@ percent(50, @CytochromeCOxidase)
 percent(60, [A & B, C | D, E])
 ```
 
-In the second example the group has three parts: `A & B`, `C | D` and `E`.
+In the second example the set has three parts: `A & B`, `C | D` and `E`.
 
-### `at_least(n, group, mode=PRESENCE)`
+### `at_least(n, genes, mode=PRESENCE)`
 
-True when the group's total is at least `n`. The `mode` decides what is
+True when the set's total is at least `n`. The `mode` decides what is
 counted:
 
 | Mode | What is counted | When to use it |

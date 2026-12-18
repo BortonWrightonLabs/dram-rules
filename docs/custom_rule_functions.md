@@ -19,7 +19,7 @@ import polars as pl
 
 from dram_rules.rules_api import (
     Column,
-    Group,
+    GeneSet,
     Op,
     PerSample,
     RowFilter,
@@ -29,9 +29,9 @@ from dram_rules.rules_api import (
 
 
 @rule_function
-def majority(group: Group) -> PerSample:
-    """More than half of the group's parts are present."""
-    return group.present.mean(axis=1) > 0.5
+def majority(genes: GeneSet) -> PerSample:
+    """More than half of the set's parts are present."""
+    return genes.present.mean(axis=1) > 0.5
 
 
 @rule_function
@@ -110,7 +110,7 @@ The return hint decides where the function can be used in a rule:
 
 | Return hint | Python value to return | Used |
 | --- | --- | --- |
-| `PerSample` | A numpy array with one number or True/False per sample, in the order of `rows.samples` (or of the group's rows). A NaN is an error. | Anywhere a gene identifier can be used. |
+| `PerSample` | A numpy array with one number or True/False per sample, in the order of `rows.samples` (or of the gene set's rows). A NaN is an error. | Anywhere a gene identifier can be used. |
 | `RowFilter` | A Polars expression giving True/False per annotation row, such as `pl.col(col) > 1`. A null result, as on an empty cell, counts as False. | Only before `->`. |
 
 Functions returning `RowFilter` must be named `filter_...`, and only those may
@@ -134,7 +134,7 @@ Each parameter's hint decides how the matching rule argument is read:
 | `Column` | An annotation column name | `str`; the run stops if the annotations don't have it |
 | `Op` | A comparison: `>=`, `>`, `<=`, `<`, `==`, `!=` | an `Op`; call it as `op(values, threshold)` |
 | `PerSample` | Any rule expression, e.g. `K00370 & K00371` or an alias | numpy array, one value per sample |
-| `Group` | A gene group, e.g. `[K00370, K00371]` | `Group` (below) |
+| `GeneSet` | A gene set, e.g. `[K00370, K00371]` | `GeneSet` (below) |
 | `RowFilter` | A row filter expression | Polars expression |
 | `Rows` | Nothing: filled in automatically | `Rows` (below) |
 
@@ -142,17 +142,17 @@ Each parameter's hint decides how the matching rule argument is read:
   `filter_bitscore(kegg_bitScore, min_score=100)`.
 - A `*args` parameter takes any number of extra arguments, e.g.
   `def any_of(*parts: PerSample) -> PerSample`.
-- `PerSample`, `Group`, and `RowFilter` parameters can't have defaults, and
+- `PerSample`, `GeneSet`, and `RowFilter` parameters can't have defaults, and
   `**kwargs` isn't supported.
 - At most one parameter may be hinted `Rows`. A function with a `Rows`
   parameter reads annotation rows; one without can't be used after `->`.
-- Gene identifiers inside `PerSample` and `Group` arguments are collected
+- Gene identifiers inside `PerSample` and `GeneSet` arguments are collected
   automatically, so the annotations are searched for them. Literal arguments,
   such as column names, are not.
 
-### `Group`
+### `GeneSet`
 
-The parts of a gene group, as in [Gene Groups](rule_functions.md#gene-groups):
+The parts of a gene set, as in [Gene Sets](rule_functions.md#gene-sets):
 
 | Member | Meaning |
 | --- | --- |
@@ -231,7 +231,7 @@ cause, so the full traceback shows where it happened.
 
 ### Don't Change Arguments in Place
 
-`PerSample` and `Group` values are shared between rules, so they are given to
+`PerSample` and `GeneSet` values are shared between rules, so they are given to
 your function as read-only arrays. Changing one in place, such as
 `x[x > 1] = 1`, raises an error. Compute a new array instead, for example
 `np.minimum(x, 1)`.
@@ -239,20 +239,20 @@ your function as read-only arrays. Changing one in place, such as
 ## Testing Functions
 
 A decorated function is still a plain Python function, so it can be tested
-directly. `Group` and `Rows` can be built by hand:
+directly. `GeneSet` and `Rows` can be built by hand:
 
 ```python
 import numpy as np
 import polars as pl
 
-from dram_rules.rules_api import Group, Op, Rows
+from dram_rules.rules_api import GeneSet, Op, Rows
 from my_functions import majority, mean_column
 
 
 def test_majority():
     # Two samples, three parts each.
-    group = Group(counts=np.array([[1, 1, 0], [1, 0, 0]]), labels=("A", "B", "C"))
-    assert majority(group).tolist() == [True, False]
+    genes = GeneSet(counts=np.array([[1, 1, 0], [1, 0, 0]]), labels=("A", "B", "C"))
+    assert majority(genes).tolist() == [True, False]
 
 
 def test_mean_column():

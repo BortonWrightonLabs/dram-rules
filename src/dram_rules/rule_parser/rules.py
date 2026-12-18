@@ -27,7 +27,7 @@ from dram_rules.processing.process_annotations import scan_tsv
 from dram_rules.rules_api import (
     ArgKind,
     FunctionRegistry,
-    Group,
+    GeneSet,
     Op,
     Param,
     Rows,
@@ -822,7 +822,7 @@ class RuleCompiler:
                     "a comparison operator (>=, >, <=, <, ==, !=)",
                     f"use {old}" if old else "",
                 )
-            case ArgKind.PER_SAMPLE | ArgKind.GROUP:
+            case ArgKind.PER_SAMPLE | ArgKind.GENE_SET:
                 return self.expect(raw, ValueKind.PER_SAMPLE)
             case ArgKind.ROW_FILTER:
                 return self.expect(raw, ValueKind.ROW_FILTER)
@@ -1336,13 +1336,13 @@ class Evaluator:
                 return functools.reduce(combine, (self.row_filter(p) for p in parts))
         raise RuleError(f"{expr} is not a row filter")
 
-    def group(self, expr: Expr) -> Group:
-        """The parts of a gene group: `[a, b]`, `[a | b]`, or a single part."""
+    def gene_set(self, expr: Expr) -> GeneSet:
+        """The parts of a gene set: `[a, b]`, `[a | b]`, or a single part."""
         parts = expr.parts if isinstance(expr, (Steps, Or)) else (expr,)
         counts = np.stack(
             [np.asarray(self.evaluate(p), dtype=float) for p in parts], axis=1
         )
-        return Group(_read_only(counts), tuple(str(p) for p in parts))
+        return GeneSet(_read_only(counts), tuple(str(p) for p in parts))
 
     def coverage(self, expr: Expr, mode: str) -> pl.DataFrame:
         """How much of a rule is present per sample (rule_options `coverage`).
@@ -1396,8 +1396,8 @@ class Evaluator:
         match param.kind:
             case ArgKind.PER_SAMPLE:
                 return _read_only(self.evaluate(value))
-            case ArgKind.GROUP:
-                return self.group(value)
+            case ArgKind.GENE_SET:
+                return self.gene_set(value)
             case ArgKind.ROW_FILTER:
                 return self.row_filter(value)
             case ArgKind.COLUMN:
