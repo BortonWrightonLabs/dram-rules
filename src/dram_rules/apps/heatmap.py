@@ -228,8 +228,7 @@ class Dashboard(pn.viewable.Viewer):
         abundance_cols = ["sample_abundance", "mean_sample_abundance"]
         for k, dfs_dict in self.dfs.items():
             for col in abundance_cols:
-                df = dfs_dict[list(dfs_dict.keys())[-1]]
-                if col in df.columns:
+                if any(col in df.columns for df in dfs_dict.values()):
                     column_options[k].append(col)
                     break
 
@@ -303,6 +302,8 @@ class Dashboard(pn.viewable.Viewer):
         y_mode = self.y_col
         c_mode = self.color_col
         for group, df in self.dfs[y_mode].items():
+            if "presence/coverage" not in c_mode and c_mode not in df.columns:
+                continue  # the Meta Group has no abundances
             df = self.filter_by_taxonomy(df)
             if df.is_empty():
                 continue
