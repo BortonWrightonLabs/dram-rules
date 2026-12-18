@@ -423,6 +423,39 @@ def test_genome_tables_carry_taxonomy(tmp_path):
     assert value(genome, "present", name="Mcr", genome="bin2") is False
 
 
+def test_mapped_run_with_completeness_draws_abundance_heatmaps(tmp_path):
+    # The Meta Group has no abundance column; abundance heatmaps leave it out.
+    annotations = (
+        "query_id\tinput_fasta\tkegg_id\tCompleteness\n"
+        "bin1_1\tbin1\tK00399\t90\n"
+        "bin2_1\tbin2\tK00399\t80\n"
+    )
+    mapping = "Geneid\tS1\nbin1_1\t1.0\nbin2_1\t2.0\n"
+    out = run(tmp_path, annotations=annotations, mapping=mapping)
+    assert (out / "heatmap_genome_presence_coverage.html").exists()
+    assert (out / "heatmap_genome_mean_sample_abundance.html").exists()
+    assert (out / "heatmap_sample_sample_abundance.html").exists()
+
+
+@pytest.mark.parametrize("completeness", [False, True])
+def test_sheet_is_skipped_when_include_when_drops_every_rule(tmp_path, completeness):
+    # As in summarize, a sheet with no rules left writes nothing.
+    annotations = (
+        "query_id\tinput_fasta\tkegg_id\tCompleteness\n"
+        "bin1_1\tbin1\tK00399\t90\n"
+        "bin1_2\tbin1\t\t90\n"
+        "bin2_1\tbin2\tK00399\t80\n"
+        if completeness
+        else ANNOTATIONS
+    )
+    rules = (
+        "name\tgroup\trule\trule_options\n"
+        'Mcr\tG1\tK00399\t{"include_when": {"all_columns_present": ["nope"]}}\n'
+    )
+    out = run(tmp_path, rules=rules, annotations=annotations)
+    assert not out.exists()
+
+
 def test_trna_rows_leave_meta_and_taxonomy_alone(tmp_path):
     from dram_rules.hits import Hits
     from dram_rules.make_product import load_sheet, visualize

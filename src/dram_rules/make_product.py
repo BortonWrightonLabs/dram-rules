@@ -134,6 +134,9 @@ def save_visualized(
 ) -> None:
     """Write each sheet's tables and heatmaps (and Gene IDs) to its folder."""
     for output_dir, (rules_tsv, compiled) in sheets.items():
+        if all(group == "Meta" for group in results[output_dir]["dfs"]["genome"]):
+            logger.warning(f"{rules_tsv}: include_when left out every rule; skipped")
+            continue
         output_dir.mkdir(parents=True, exist_ok=True)
         write_tables(results[output_dir]["dfs"], output_dir)
         if save_needed_features:
