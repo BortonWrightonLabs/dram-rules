@@ -41,6 +41,8 @@ logger = logging.getLogger("drams.rules")
 
 COVERAGE_MODES = ("steps", "subunits")
 
+# An EC number, partial ("3.2.1.-") or preliminary ("4.2.2.n1") included.
+EC_DIGITS = r"\d+\.[\d\-]+\.[\d\-]+\.n?[\d\-]+"
 EC_NUMBER = r"EC:\d+\.\d+\.\d+\.\d+"
 PFAM = r"PF\d{5}"
 
@@ -98,22 +100,18 @@ def _text(col: str) -> pl.Expr:
 
 
 def split_on(sep: str):
-    """Parser for cells holding ids separated by `sep`, e.g. "K00001,K00002"."""
-    return lambda col: _text(col).str.split(sep)
+    """Parser for cells holding ids separated by `sep`, with or without spaces
+    around them: "K00001,K00002", or "fluoroquinolone antibiotic; tetracycline
+    antibiotic" as RGI writes it."""
+    return lambda col: (
+        _text(col).str.split(sep).list.eval(pl.element().str.strip_chars())
+    )
 
 
 def find_all(pattern: str):
     """Parser whose ids are every match of the regex `pattern` in the cell.
     Note: Polars returns the *whole* match and ignores capture groups."""
     return lambda col: _text(col).str.extract_all(pattern)
-
-
-def split_stripped(sep: str):
-    """Parser for ids separated by `sep` with spaces around them, as RGI writes
-    "fluoroquinolone antibiotic; tetracycline antibiotic"."""
-    return lambda col: (
-        _text(col).str.split(sep).list.eval(pl.element().str.strip_chars())
-    )
 
 
 def aro_numbers(col: str) -> pl.Expr:
@@ -172,7 +170,7 @@ ID_PARSERS = {
     "camper_EC": find_all(EC_NUMBER),
     "kegg_EC": find_all(EC_NUMBER),
     "kofam_EC": find_all(EC_NUMBER),
-    "cazy_subfam_ec": find_all(r"[\d.\-]+"),
+    "cazy_subfam_ec": find_all(EC_DIGITS),
     "pfam_hits": find_all(PFAM),
     "pfam_id": find_all(PFAM),
     "cazy_hits": cazy_ecs,
@@ -181,9 +179,9 @@ ID_PARSERS = {
     # CARD's MMseqs2 hits name the ARO number only inside the description.
     "card_description": aro_numbers,
     # RGI joins several values with "; ".
-    "rgi_amr_gene_family": split_stripped(";"),
-    "rgi_drug_class": split_stripped(";"),
-    "rgi_resistance_mechanism": split_stripped(";"),
+    "rgi_amr_gene_family": split_on(";"),
+    "rgi_drug_class": split_on(";"),
+    "rgi_resistance_mechanism": split_on(";"),
 }
 
 # Fallbacks for columns not listed above, by name suffix, then for anything else.

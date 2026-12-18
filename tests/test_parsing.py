@@ -120,6 +120,14 @@ def test_dbcan_sub_ec_parsing():
             ["fluoroquinolone antibiotic", "tetracycline antibiotic"],
         ),
         ("rgi_aro", "3000777", ["3000777"]),
+        # Split ids lose the spaces DRAM writes after separators.
+        ("peptidase_family", "M1; M2", ["M1", "M2"]),
+        # Whole EC numbers only, from DRAM1's "_or_"-joined cells.
+        (
+            "cazy_subfam_ec",
+            "3.2.1.17,3.2.1.17_or_4.2.2.n1",
+            ["3.2.1.17", "3.2.1.17", "4.2.2.n1"],
+        ),
         ("unknown_db_id", "abc123", ["abc123"]),
         ("unknown_db_acc", "XYZ0001.4", ["XYZ0001"]),
     ],
