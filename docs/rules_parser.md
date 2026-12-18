@@ -207,7 +207,10 @@ Matching is case-insensitive, and an `EC:` prefix is optional on either side:
 A CAZy family in a rule also matches `dbcan_id` hits on its subfamilies and
 model variants: `GH13` matches `GH13_26`, and `GH13;EC:3.2.1.68` matches a
 `GH13_26` gene whose `dbcan_sub_ec` is `3.2.1.68`. A subfamily in a rule
-(`GH13_26`) matches only that subfamily.
+(`GH13_26`) matches only that subfamily. Likewise a TCDB hit, written
+`2.A.7.1.6-O31792` in `tcdb_id`, matches a rule naming that protein
+(`2.A.7.1.6-O31792`), its TC number (`2.A.7.1.6`), or the TC number's subfamily
+(`2.A.7.1`) or family (`2.A.7`).
 Identifiers containing spaces or other characters outside the normal identifier
 syntax must be enclosed in backticks:
 

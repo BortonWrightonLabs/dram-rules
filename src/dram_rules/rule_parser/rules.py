@@ -157,6 +157,21 @@ def cazy_families(col: str) -> pl.Expr:
     )
 
 
+def tcdb_ids(col: str) -> pl.Expr:
+    """TCDB hits "<TC number>-<accession>", each also giving its TC number and the
+    TC number's subfamily and family: "2.A.7.1.6-O31792" ->
+    ["2.A.7.1.6-O31792", "2.A.7.1.6", "2.A.7.1", "2.A.7"]."""
+    hit = _text(col).str.strip_chars()
+    levels = hit.str.extract(r"^(\d+\.[A-Z]\.\d+(?:\.\d+)*)", 1).str.split(".")
+    # Down to the family (class.subclass.family); "2.A" and "2" are too broad.
+    tc_numbers = [levels.list.head(n).list.join(".") for n in (5, 4, 3)]
+    return (
+        pl.concat_list(hit, *tc_numbers)
+        .list.drop_nulls()
+        .list.unique(maintain_order=True)
+    )
+
+
 def cazy_ecs(col: str) -> pl.Expr:
     """EC numbers inside CAZy hit descriptions, written "(EC 3.2.1.4)" or "EC:3.2.1.4"."""
     return _text(col).str.replace_all(r"EC\s+", "EC:").str.extract_all(r"EC:[\d.\-]+")
@@ -183,6 +198,7 @@ ID_PARSERS = {
     "pfam_id": find_all(PFAM),
     "cazy_hits": cazy_ecs,
     "dbcan_sub_ec": dbcan_ecs,
+    "tcdb_id": tcdb_ids,
     "methyl_id": first_word_of_each(","),
     # CARD's MMseqs2 hits name the ARO number only inside the description.
     "card_description": aro_numbers,
