@@ -247,21 +247,39 @@ def test_tcdb_rule_ids_match_hit_and_parents(rule_id, matches):
     assert (parsed.height == 1) is matches
 
 
-def test_built_in_tcdb_ids_are_written_as_dram_writes_them():
-    # DRAM writes "<TC number>-<accession>"; "2.A.6.2.7_P24177" never matched.
-    tcdb_shaped = re.compile(r"^\d+\.[A-Z]\.\d+")
-    valid = re.compile(r"^\d+\.[A-Z]\.\d+(\.\d+)*(-\S+)?$")
+def built_in_gene_ids():
+    """(sheet name, Gene ID as written) for every built-in sheet, Common Alias Sheet included."""
     sheets = [
         *ECOSYSTEMS.values(),
         *VISUALIZE_ONLY_ECOS.values(),
         TRAITS_SHEET,
         *(SUMMARIZE_SHEETS_DIR / name for name in TOPICS.values()),
     ]
-    bad = {
+    return {
         (sheet.name, gene_id)
         for sheet in sheets
         for gene_id in load_rule_sheet(sheet, COMMON_RULES, ()).needed_features_raw
+    }
+
+
+def test_built_in_tcdb_ids_are_written_as_dram_writes_them():
+    # DRAM writes "<TC number>-<accession>"; "2.A.6.2.7_P24177" never matched.
+    tcdb_shaped = re.compile(r"^\d+\.[A-Z]\.\d+")
+    valid = re.compile(r"^\d+\.[A-Z]\.\d+(\.\d+)*(-\S+)?$")
+    bad = {
+        (sheet, gene_id)
+        for sheet, gene_id in built_in_gene_ids()
         if tcdb_shaped.match(gene_id) and not valid.match(gene_id)
+    }
+    assert not bad
+
+
+def test_built_in_kos_are_upper_case():
+    # Matching ignores case, but summaries keep the Gene ID as written, so "k08094" and "K08094" become two rows.
+    bad = {
+        (sheet, gene_id)
+        for sheet, gene_id in built_in_gene_ids()
+        if re.fullmatch(r"k\d{5}", gene_id)
     }
     assert not bad
 

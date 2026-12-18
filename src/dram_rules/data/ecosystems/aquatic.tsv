@@ -44,8 +44,8 @@ Methylotrophic	@methylotroph		Carbon Processing	One Carbon Metabolism
 Aerobic Methanotroph	@AerobicMethanotroph		Carbon Processing	One Carbon Metabolism
 Methanogen Or ANME	@Methanogen	"{""include_when"":{""all_columns_absent"":[""taxonomy""]}}"	Carbon Processing	One Carbon Metabolism
 Anaerobic Oxidation of Methane	@anaerobic-methanotrophic-Archaea		Carbon Processing	One Carbon Metabolism
-Rump Pathway (Non-Methanogenic Methylotrophy Type I)	[k08093 | k13831 | k13812] & k08094 & [k00093 | k23995 | k17066 | k14028 | k14029]		Carbon Processing	One Carbon Metabolism
-Serine Pathway (Non-Methanogenic Methylotrophy Type Ii)	k00830 & k00018 & k08691		Carbon Processing	One Carbon
+Rump Pathway (Non-Methanogenic Methylotrophy Type I)	[K08093 | K13831 | K13812] & K08094 & [K00093 | K23995 | K17066 | K14028 | K14029]		Carbon Processing	One Carbon Metabolism
+Serine Pathway (Non-Methanogenic Methylotrophy Type Ii)	K00830 & K00018 & K08691		Carbon Processing	One Carbon
 Calvin Cycle	@Calvin		Carbon Processing	Carbon Fixation
 Hydroxypropionate-Hydroxybutyrate Cycle	@HydroxypropionateHydroxybutylate		Carbon Processing	Carbon Fixation
 Dicarboxylate Hydroxybutyrate Cycle	@DicarboxylateHydroxybutyrate		Carbon Processing	Carbon Fixation
