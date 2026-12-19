@@ -11,7 +11,7 @@ from pathlib import Path
 import panel as pn
 import polars as pl
 
-from dram_rules.apps.heatmap import Dashboard
+from dram_rules.apps.heatmap import Dashboard, write_heatmaps
 from dram_rules.definitions import (
     DEFAULT_LABEL_COLUMN,
     TIER_COLUMN,
@@ -144,7 +144,8 @@ def save_visualized(
             (output_dir / "needed_features.txt").write_text(
                 "\n".join(compiled.needed_features_raw)
             )
-        write_heatmaps(Dashboard(**results[output_dir], output_dir=output_dir))
+        result = results[output_dir]
+        write_heatmaps(result["dfs"], result["meta"], output_dir, result["title"])
         logger.info(f"Visualized {rules_tsv} in {output_dir}")
 
 
@@ -208,18 +209,3 @@ def title(rules_tsv: Path) -> str:
         .removesuffix("_rule")
     ).upper()
     return f"DRAM {rule_type} VISUALIZATION"
-
-
-def write_heatmaps(dashboard: Dashboard) -> None:
-    """Save every heatmap the dashboard can show, as HTML."""
-    column_options = dashboard.column_options.options
-    current_y = dashboard.y_col
-    current_color_col = dashboard.color_col
-    for y_col, c_cols in column_options.items():
-        for c_col in c_cols:
-            if y_col == current_y and c_col == current_color_col:
-                continue
-            dashboard.y_col = y_col
-            dashboard.color_col = c_col
-            dashboard.update_plot()
-            dashboard.download_heatmap()

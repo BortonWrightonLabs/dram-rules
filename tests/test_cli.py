@@ -629,7 +629,9 @@ def test_wide_table_rows_ignore_float_noise_in_abundance(tmp_path):
             "mean_sample_abundance": [0.1 + 0.2, 0.3],
         }
     )
-    results = RuleResults({"G1": df}, {"G1": "present"}, "mean_sample_abundance")
+    results = RuleResults(
+        {"G1": df}, "name", {"G1": "present"}, "mean_sample_abundance"
+    )
     write_tables({"genome": results}, tmp_path)
     wide = pl.read_csv(tmp_path / "df_genome.tsv", separator="\t")
     assert wide.to_dicts() == [

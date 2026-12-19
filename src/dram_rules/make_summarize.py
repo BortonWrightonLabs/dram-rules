@@ -261,7 +261,7 @@ def count_derived(
         label_col="hit",
         group_col="group",
     )
-    counts = gene_columns(hits.evaluate(sheet, "gene"), "hit", hits, abundance)
+    counts = gene_columns(hits.evaluate(sheet, "gene"), hits, abundance)
     return (
         df.with_columns(hit=pl.col("gene_id").str.to_uppercase())
         .join(counts, on="hit", how="left", maintain_order="left")
@@ -270,14 +270,14 @@ def count_derived(
 
 
 def gene_columns(
-    results: RuleResults, label: str, hits: Hits, abundance: Abundance
+    results: RuleResults, hits: Hits, abundance: Abundance
 ) -> pl.DataFrame:
-    """Each rule's `label`, then one Gene Count column per genome and, with a
+    """Each rule's label, then one Gene Count column per genome and, with a
     mapping file, one `<abundance>_abundance_<sample>` Gene Abundance column
     per sample: summed over the rule's genes, or averaged (0 if it holds for
     no gene)."""
     rules = pl.concat(results.values())
-    counts = rules.select(label, pl.col("gene_count").struct.unnest())
+    counts = rules.select(results.label, pl.col("gene_count").struct.unnest())
     if not results.abundance:
         return counts
     columns = {f"{abundance}_abundance_{s}": s for s in hits.samples}
@@ -302,7 +302,7 @@ def summarize_sheet(
     results = hits.evaluate(compiled, "gene")
     if not results:
         return None
-    counts = gene_columns(results, label, hits, abundance)
+    counts = gene_columns(results, hits, abundance)
     kept = {
         GROUP_COLUMN: pl.col(group),
         **{c: pl.col(c) for c in SUMMARY_COLUMNS if c in compiled.df.columns},
