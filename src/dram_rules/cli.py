@@ -12,7 +12,12 @@ from xlsxwriter import Workbook
 from xlsxwriter.exceptions import DuplicateWorksheetName, InvalidWorksheetName
 
 from dram_rules import make_summarize
-from dram_rules.definitions import BACKUP_FASTA_COLUMNS, DEFAULT_FASTA_COLUMN
+from dram_rules.definitions import (
+    BACKUP_FASTA_COLUMNS,
+    DEFAULT_FASTA_COLUMN,
+    SUMMARIZE_DIR,
+    TRAITS_DIR,
+)
 from dram_rules.hits import Hits
 from dram_rules.make_summarize import (
     ABUNDANCES,
@@ -81,8 +86,11 @@ def check_worksheets(names: list[str], collection: str) -> None:
 
 def sheet_folders(step_dir: Path, named) -> list[tuple[Path, Path]]:
     """`[(step_dir / name, sheet path)]` for each `(name, sheet path)`; two
-    sheets sharing a folder are an error."""
-    check_unique([name for name, _ in named], f"a folder in {step_dir}")
+    sheets sharing a folder are an error. Folders are relative: tables go in
+    SUMMARIZE/<folder>, heatmaps in VISUALIZE/<folder>."""
+    check_unique(
+        [name for name, _ in named], f"a folder in {Path(SUMMARIZE_DIR, step_dir)}"
+    )
     return [(step_dir / name, path) for name, path in named]
 
 
@@ -183,7 +191,7 @@ def compile_sheets(
     "--save_needed_features",
     "-sf",
     is_flag=True,
-    help="Write each visualize sheet's Gene IDs to needed_features.txt in its folder",
+    help="Write each visualize sheet's Gene IDs to needed_features.txt beside its tables",
 )
 @click.option("--traits", "-t", is_flag=True, help="Run the traits refinement")
 @click.option(
@@ -298,20 +306,24 @@ def main(
     if visualize:
         viz_ecos = ["default"] if ecos is None else ecos
         folders += sheet_folders(
-            out / "visualize",
+            Path(),
             [
                 *((e, {**ECOSYSTEMS, **VISUALIZE_ONLY_ECOS}[e]) for e in viz_ecos),
                 *((p.stem, p) for p in viz_custom),
             ],
         )
     if traits:
+        # Visualize and traits folders share SUMMARIZE/ and VISUALIZE/.
+        check_unique(
+            [*(str(f) for f, _ in folders), TRAITS_DIR], f"a folder in {SUMMARIZE_DIR}"
+        )
         if traits_custom:
             folders += sheet_folders(
-                out / "traits",
+                Path(TRAITS_DIR),
                 [("default", TRAITS_SHEET), *((p.stem, p) for p in traits_custom)],
             )
         else:  # the common case stays flat
-            folders.append((out / "traits", TRAITS_SHEET))
+            folders.append((Path(TRAITS_DIR), TRAITS_SHEET))
     if dashboard and len(folders) != 1:
         raise click.UsageError(
             f"--dashboard needs exactly one visualize or traits sheet, not {len(folders)}"
@@ -407,14 +419,16 @@ def main(
         }
 
     if visualized and not no_save:
-        make_product.save_visualized(heatmap_sheets, visualized, save_needed_features)
+        make_product.save_visualized(
+            out, heatmap_sheets, visualized, save_needed_features
+        )
     if summarize:
         for name, df in summaries.items():
-            write_collection(df, name, output_dir / "summarize")
+            write_collection(df, name, output_dir / SUMMARIZE_DIR)
         for name, df in derived_summaries.items():
-            write_collection(df, name, output_dir / "summarize", sort=False)
+            write_collection(df, name, output_dir / SUMMARIZE_DIR, sort=False)
     if dashboard:
-        make_product.serve(visualized, 5006 if port is None else port, not no_save)
+        make_product.serve(out, visualized, 5006 if port is None else port, not no_save)
 
 
 if __name__ == "__main__":

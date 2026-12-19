@@ -122,14 +122,18 @@ Genomes are named by the annotations' `input_fasta` column, or else `fasta` or `
 #### Outputs
 
 ```
-<output_dir>/visualize/<sheet>/   heatmap HTML, wide (df_genome.tsv) and vertical (df_vertical_genome.tsv) tables
-<output_dir>/traits/              the same, for the built-in traits sheet
-<output_dir>/traits/default/      the built-in traits sheet, when --traits_custom is given
-<output_dir>/traits/<sheet>/      each --traits_custom sheet
-<output_dir>/summarize/           topic_summary, ecosystem_summary, custom_summary and custom_derived_summary, each as .xlsx and .tsv
+<output_dir>/SUMMARIZE/                   topic_summary, ecosystem_summary, custom_summary and custom_derived_summary, each as .xlsx and .tsv
+<output_dir>/SUMMARIZE/<sheet>/           each visualize sheet's wide (df_genome.tsv) and vertical (df_vertical_genome.tsv) tables
+<output_dir>/SUMMARIZE/TRAITS/            the same, for the built-in traits sheet
+<output_dir>/SUMMARIZE/TRAITS/default/    the built-in traits sheet, when --traits_custom is given
+<output_dir>/SUMMARIZE/TRAITS/<sheet>/    each --traits_custom sheet
+<output_dir>/VISUALIZE/<sheet>/           each visualize sheet's heatmap HTML
+<output_dir>/VISUALIZE/TRAITS/[<sheet>/]  the traits heatmaps, in the same folders as their tables
 ```
 
-`<sheet>` is the built-in name (such as `gut`, or `default` when `--ecos` is left out) or the custom file's name without `.tsv`. A wide table has one row per rule and one column per genome (or sample) holding its Presence or Coverage; the vertical table has one row per rule and genome, with every column. With a mapping file, visualize also writes the sample tables (`df_sample.tsv`, `df_vertical_sample.tsv`) and the abundances as wide tables of their own: `df_genome_abundance.tsv` (Mean Sample Abundance) and `df_sample_abundance.tsv` (Sample Abundance). `--save_needed_features` writes each visualize sheet's Gene IDs to `needed_features.txt` in its folder. A Summary Collection is only written when it has sheets.
+The layout is the one DRAM publishes, so DRAM copies it as it is.
+
+`<sheet>` is the built-in name (such as `gut`, or `default` when `--ecos` is left out) or the custom file's name without `.tsv`. A wide table has one row per rule and one column per genome (or sample) holding its Presence or Coverage; the vertical table has one row per rule and genome, with every column. With a mapping file, visualize also writes the sample tables (`df_sample.tsv`, `df_vertical_sample.tsv`) and the abundances as wide tables of their own: `df_genome_abundance.tsv` (Mean Sample Abundance) and `df_sample_abundance.tsv` (Sample Abundance). `--save_needed_features` writes each visualize sheet's Gene IDs to `needed_features.txt` beside its tables. A Summary Collection is only written when it has sheets.
 
 Every refinement is evaluated before anything is written. If evaluation fails, the run writes no outputs at all.
 

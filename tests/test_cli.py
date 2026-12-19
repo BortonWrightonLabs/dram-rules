@@ -49,7 +49,7 @@ def run(
         annotations=annotations,
         mapping=mapping,
     )  # fmt: skip
-    return tmp_path / "out" / "visualize" / "rules"
+    return tmp_path / "out" / "SUMMARIZE" / "rules"
 
 
 def invoke(
@@ -77,7 +77,12 @@ def invoke(
 def invoke_ok(tmp_path: Path, *args: str, out: str = "out", **kwargs) -> Path:
     result = invoke(tmp_path, *args, out=out, **kwargs)
     assert result.exit_code == 0, result.output + repr(result.exception)
-    return tmp_path / out / "visualize"
+    return tmp_path / out / "SUMMARIZE"
+
+
+def maps(tables: Path) -> Path:
+    """The heatmaps' folder for the tables' folder `tables`."""
+    return Path(str(tables).replace("SUMMARIZE", "VISUALIZE"))
 
 
 def read(out: Path, kind: str) -> pl.DataFrame:
@@ -249,14 +254,14 @@ def test_row_reading_rule_with_mapping(tmp_path):
 def test_rules_named_in_label_column(tmp_path):
     out = run(tmp_path, rules=RULES.replace("name\t", "label\t", 1), mapping=None)
     assert set(read(out, "genome")["label"]) == {"Mcr", "Cyc2"}
-    assert (out / "heatmap_genome_presence_coverage.html").exists()
+    assert (maps(out) / "heatmap_genome_presence_coverage.html").exists()
 
 
 def test_rules_named_by_label_column_option(tmp_path):
     rules = RULES.replace("name\t", "trait\t", 1)
     out = run(tmp_path, "-lc", "trait", rules=rules, mapping=None)
     assert set(read(out, "genome")["trait"]) == {"Mcr", "Cyc2"}
-    assert (out / "heatmap_genome_presence_coverage.html").exists()
+    assert (maps(out) / "heatmap_genome_presence_coverage.html").exists()
 
 
 def test_gene_id_labelled_sheet_keeps_its_label_column(tmp_path):
@@ -319,7 +324,9 @@ def test_column_overrides_read_custom_sheets_not_built_in(tmp_path, refinement):
         tmp_path, "--ecos", "gut", custom, str(tmp_path / "mine.tsv"), *OVERRIDES,
         refinement=refinement, empty_common=False,
     )  # fmt: skip
-    folder = tmp_path / "out" / refinement.strip("-").replace("viz", "visualize")
+    folder = (
+        tmp_path / "out" / "SUMMARIZE" / ("TRAITS" if refinement == "--traits" else "")
+    )
     genome = read(folder / "mine", "genome")
     assert value(genome, "present", my_label="Mcr", genome="bin2") is True
     assert value(genome, "my_group", my_label="Cyc2", genome="bin1") == "G2"
@@ -358,7 +365,8 @@ def test_summarize_sheet_draws_a_heatmap(tmp_path):
     df = read(out, "genome")
     assert value(df, "present", genome="bin1", gene_id="K00399") is True
     assert value(df, "present", genome="bin2", gene_id="Cyc2_repCluster1") is False
-    assert list(out.glob("*.html"))
+    assert list(maps(out).glob("*.html"))
+    assert not list(out.glob("*.html"))
 
 
 def test_repeated_label_names_the_sheet(tmp_path):
@@ -448,6 +456,17 @@ def test_sheets_sharing_a_folder_are_an_error(tmp_path):
     assert not (tmp_path / "out").exists()
 
 
+def test_viz_sheet_named_like_the_traits_folder_is_an_error(tmp_path):
+    (tmp_path / "TRAITS.tsv").write_text(RULES)
+    result = invoke(
+        tmp_path, "--ecos", "none", "--traits", "--viz_custom", str(tmp_path / "TRAITS.tsv"),
+        empty_common=False,
+    )  # fmt: skip
+    assert result.exit_code != 0
+    assert "TRAITS" in result.output
+    assert not (tmp_path / "out").exists()
+
+
 def test_needed_features_go_in_each_sheets_folder(tmp_path):
     (tmp_path / "a.tsv").write_text(SHEET_A)
     (tmp_path / "b.tsv").write_text(SHEET_B)
@@ -489,9 +508,9 @@ def test_mapped_run_with_completeness_draws_abundance_heatmaps(tmp_path):
     )
     mapping = "Geneid\tS1\nbin1_1\t1.0\nbin2_1\t2.0\n"
     out = run(tmp_path, annotations=annotations, mapping=mapping)
-    assert (out / "heatmap_genome_presence_coverage.html").exists()
-    assert (out / "heatmap_genome_mean_sample_abundance.html").exists()
-    assert (out / "heatmap_sample_sample_abundance.html").exists()
+    assert (maps(out) / "heatmap_genome_presence_coverage.html").exists()
+    assert (maps(out) / "heatmap_genome_mean_sample_abundance.html").exists()
+    assert (maps(out) / "heatmap_sample_sample_abundance.html").exists()
 
 
 @pytest.mark.parametrize("completeness", [False, True])
@@ -576,7 +595,8 @@ def test_dashboard_serves_the_one_sheet_and_still_writes(tmp_path, served):
     [(dashboard, port)] = served
     assert port == 5123
     assert dashboard.title == "DRAM GUT VISUALIZATION"
-    assert list((out / "gut").glob("*.html"))
+    assert list(maps(out / "gut").glob("*.html"))
+    assert dashboard._output_dir == maps(out / "gut")  # its downloads join them
     assert (out / "gut" / "df_vertical_genome.tsv").exists()
 
 
@@ -615,10 +635,10 @@ def test_output_dir_is_required_without_no_save(tmp_path):
 
 def test_traits_match_visualizing_the_traits_sheet(tmp_path):
     out = invoke_ok(tmp_path, refinement="--traits", empty_common=False)
-    traits = tmp_path / "out" / "traits"
-    assert not out.exists()
+    traits = tmp_path / "out" / "SUMMARIZE" / "TRAITS"
+    assert [p.name for p in out.iterdir()] == ["TRAITS"]
     assert (traits / "df_vertical_genome.tsv").exists()
-    assert list(traits.glob("*.html"))
+    assert list(maps(traits).glob("*.html"))
     viz = invoke_ok(
         tmp_path, "--ecos", "none", "--viz_custom", str(TRAITS_SHEET),
         empty_common=False, out="viz",
@@ -632,7 +652,7 @@ def test_traits_custom_adds_sheets_beside_default(tmp_path):
         tmp_path, "--ecos", "none", "--traits", "--traits_custom", str(tmp_path / "extra.tsv"),
         empty_common=False,
     )  # fmt: skip
-    traits = tmp_path / "out" / "traits"
+    traits = tmp_path / "out" / "SUMMARIZE" / "TRAITS"
     assert sorted(p.name for p in traits.iterdir()) == ["default", "extra"]
     assert (traits / "default" / "df_vertical_genome.tsv").exists()
     assert (traits / "extra" / "df_vertical_genome.tsv").exists()
@@ -640,8 +660,10 @@ def test_traits_custom_adds_sheets_beside_default(tmp_path):
 
 def test_viz_and_traits_in_one_run(tmp_path):
     out = invoke_ok(tmp_path, "--ecos", "gut", "--traits", empty_common=False)
-    assert [p.name for p in out.iterdir()] == ["gut"]
-    assert (tmp_path / "out" / "traits" / "df_vertical_genome.tsv").exists()
+    assert sorted(p.name for p in out.iterdir()) == ["TRAITS", "gut"]
+    assert (
+        tmp_path / "out" / "SUMMARIZE" / "TRAITS" / "df_vertical_genome.tsv"
+    ).exists()
 
 
 def test_dashboard_with_viz_and_traits_errors(tmp_path, served):

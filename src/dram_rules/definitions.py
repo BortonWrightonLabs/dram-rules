@@ -15,6 +15,11 @@ DEFAULT_GROUPBY_COLUMN = "group"
 BACKUP_GROUPBY_COLUMNS = ["topic_ecosystem", "module"]
 # A rule's Rule Tier: one uppercase letter, A most trusted; empty is not rated.
 TIER_COLUMN = "tier"
+# Output folders, named as DRAM publishes them: tables (and the summaries) go
+# under SUMMARIZE/, heatmaps under VISUALIZE/, each in its sheet's folder.
+SUMMARIZE_DIR = "SUMMARIZE"
+VISUALIZE_DIR = "VISUALIZE"
+TRAITS_DIR = "TRAITS"
 
 # regex portion not used right now, but could be useful in the future
 # captures in named pandas columns that remove the prefix string (e.g. "d__")

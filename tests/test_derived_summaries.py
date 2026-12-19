@@ -205,7 +205,7 @@ def run(tmp_path, *args, ok=True):
 
 def test_ecosystem_summary_has_a_worksheet_per_sheet(tmp_path, ecosystems):
     _, out = run(tmp_path, "--sum", "--topics", "none", "--ecos", "gut,bgc")
-    df = pl.read_csv(out / "summarize/ecosystem_summary.tsv", separator="\t")
+    df = pl.read_csv(out / "SUMMARIZE/ecosystem_summary.tsv", separator="\t")
     assert df.columns == [
         *make_summarize.DERIVED_COLUMNS,
         "sheet",
@@ -224,7 +224,7 @@ def test_ecosystem_summary_has_a_worksheet_per_sheet(tmp_path, ecosystems):
         "Cyc2_repCluster1": (2, 0),
         "GH18;EC:3.2.1.14": (1, 0),
     }
-    book = pl.read_excel(out / "summarize/ecosystem_summary.xlsx", sheet_id=0)
+    book = pl.read_excel(out / "SUMMARIZE/ecosystem_summary.xlsx", sheet_id=0)
     assert list(book) == ["gut", "bgc"]
     # Rows keep the derived order, not distill's sort.
     assert book["gut"]["gene_id"].to_list() == list(counts)
@@ -250,11 +250,11 @@ def test_viz_custom_sheets_get_a_custom_derived_summary(tmp_path, ecosystems):
         "--viz_custom",
         str(viz),
     )
-    assert sorted(p.name for p in (out / "summarize").iterdir()) == [
+    assert sorted(p.name for p in (out / "SUMMARIZE").iterdir()) == [
         "custom_derived_summary.tsv",
         "custom_derived_summary.xlsx",
     ]
-    df = pl.read_csv(out / "summarize/custom_derived_summary.tsv", separator="\t")
+    df = pl.read_csv(out / "SUMMARIZE/custom_derived_summary.tsv", separator="\t")
     # Not strict: K77777 has no description, and the run still succeeds.
     assert df.select("gene_id", "gene_description", "sheet").rows() == [
         ("K00399", "mcrA", "mine"),
@@ -269,15 +269,15 @@ def test_descriptions_option_adds_custom_tables(tmp_path, ecosystems):
         tmp_path, "--sum", "--topics", "none", "--ecos", "none",
         "--viz_custom", str(viz), "--descriptions", str(mine),
     )  # fmt: skip
-    df = pl.read_csv(out / "summarize/custom_derived_summary.tsv", separator="\t")
+    df = pl.read_csv(out / "SUMMARIZE/custom_derived_summary.tsv", separator="\t")
     assert df["gene_description"].to_list() == ["mine"]
 
 
 def test_viz_custom_without_summarize_writes_no_summary(tmp_path, ecosystems):
     viz = write(tmp_path, "mine.tsv", "name\trule\tgroup\nR\tK00399\tG\n")
     _, out = run(tmp_path, "--viz", "--ecos", "none", "--viz_custom", str(viz))
-    assert not (out / "summarize").exists()
-    assert (out / "visualize" / "mine").is_dir()
+    assert not list((out / "SUMMARIZE").glob("*_summary.*"))
+    assert (out / "SUMMARIZE" / "mine").is_dir()
 
 
 def test_built_in_ecosystem_sheets_and_tables_are_packaged():
