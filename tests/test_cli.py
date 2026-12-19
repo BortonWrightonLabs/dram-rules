@@ -757,3 +757,12 @@ def test_rule_tiers_show_in_the_heatmap_hover(tmp_path):
     data = plot.renderers[0].data_source.data
     # Not rated shows blank, not Bokeh's "???" for a missing value.
     assert dict(zip(data["name"], data["tier"])) == {"Mcr": "A", "Cyc2": ""}
+
+
+def test_a_missing_fasta_column_names_the_flag(tmp_path):
+    result = invoke(tmp_path, "--ecos", "none", "--fasta_column", "contig")
+    assert result.exit_code == 2
+    assert (
+        "Invalid value for '--fasta_column': the annotations have no contig column"
+        in result.output
+    )

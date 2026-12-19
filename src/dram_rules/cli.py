@@ -18,7 +18,7 @@ from dram_rules.definitions import (
     SUMMARIZE_DIR,
     TRAITS_DIR,
 )
-from dram_rules.hits import Hits
+from dram_rules.hits import FastaColumnError, Hits
 from dram_rules.make_summarize import (
     ABUNDANCES,
     SUMMARIZE_SHEETS_DIR,
@@ -398,6 +398,8 @@ def main(
             trna=trna_path,
             mapping=mapping,
         )
+    except FastaColumnError as e:
+        raise click.BadParameter(str(e), param_hint="'--fasta_column'") from e
     except ValueError as e:
         raise click.UsageError(str(e)) from e
 

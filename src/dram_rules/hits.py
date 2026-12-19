@@ -29,6 +29,10 @@ from dram_rules.rule_parser.rules import (
 logger = logging.getLogger(__name__)
 
 
+class FastaColumnError(ValueError):
+    """The annotations lack the `fasta_column` the caller named."""
+
+
 @dataclass(frozen=True)
 class Hits:
     """Build with `Hits.load`; evaluate sheets with `evaluate`."""
@@ -58,7 +62,8 @@ class Hits:
         `fasta_column`, or when it isn't given the first of the default and its
         backups; `trna` is a tRNAscan file
         and `mapping` a mapping file of abundances per gene or per genome.
-        Raises ValueError for annotations without a genome column, or a
+        Raises FastaColumnError for annotations without the `fasta_column`
+        named, and ValueError for annotations without a genome column, or a
         mapping file that matches neither genes nor genomes."""
         sheets = list(sheets)
         genes = scan_tsv(annotations, infer_schema_length=10_000)
@@ -71,9 +76,7 @@ class Hits:
         )
         column = next((c for c in candidates if c in names), None)
         if column is None and fasta_column:
-            raise ValueError(
-                f"--fasta_column {fasta_column}: the annotations have no {fasta_column} column"
-            )
+            raise FastaColumnError(f"the annotations have no {fasta_column} column")
         if column is None:
             raise ValueError(
                 f"Annotations have none of the genome columns {candidates}"
