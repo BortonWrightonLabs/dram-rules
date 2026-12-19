@@ -129,7 +129,7 @@ Genomes are named by the annotations' `input_fasta` column, or else `fasta` or `
 <output_dir>/summarize/           topic_summary, ecosystem_summary, custom_summary and custom_derived_summary, each as .xlsx and .tsv
 ```
 
-`<sheet>` is the built-in name (such as `gut`, or `default` when `--ecos` is left out) or the custom file's name without `.tsv`. With a mapping file, visualize also writes the sample tables (`df_sample.tsv`, `df_vertical_sample.tsv`). `--save_needed_features` writes each visualize sheet's Gene IDs to `needed_features.txt` in its folder. A Summary Collection is only written when it has sheets.
+`<sheet>` is the built-in name (such as `gut`, or `default` when `--ecos` is left out) or the custom file's name without `.tsv`. A wide table has one row per rule and one column per genome (or sample) holding its Presence or Coverage; the vertical table has one row per rule and genome, with every column. With a mapping file, visualize also writes the sample tables (`df_sample.tsv`, `df_vertical_sample.tsv`) and the abundances as wide tables of their own: `df_genome_abundance.tsv` (Mean Sample Abundance) and `df_sample_abundance.tsv` (Sample Abundance). `--save_needed_features` writes each visualize sheet's Gene IDs to `needed_features.txt` in its folder. A Summary Collection is only written when it has sheets.
 
 Every refinement is evaluated before anything is written. If evaluation fails, the run writes no outputs at all.
 
