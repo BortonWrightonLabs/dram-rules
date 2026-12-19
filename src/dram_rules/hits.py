@@ -70,6 +70,10 @@ class Hits:
             else [DEFAULT_FASTA_COLUMN, *BACKUP_FASTA_COLUMNS]
         )
         column = next((c for c in candidates if c in names), None)
+        if column is None and fasta_column:
+            raise ValueError(
+                f"--fasta_column {fasta_column}: the annotations have no {fasta_column} column"
+            )
         if column is None:
             raise ValueError(
                 f"Annotations have none of the genome columns {candidates}"
