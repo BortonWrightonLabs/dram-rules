@@ -22,6 +22,7 @@ def maps(view: View, meta=META):
         "genome": RuleResults(
             {"G1": GROUP, "G2": GROUP},
             "label",
+            ("label",),
             {"G1": "coverage_percentage", "G2": "coverage_percentage"},
             "mean_sample_abundance",
         )
@@ -63,7 +64,7 @@ def test_taxa_filter_keeps_genomes_without_a_taxonomy():
 
 def test_no_genome_left_means_no_heatmaps():
     empty = GROUP.filter(pl.col("taxonomy").is_not_null())
-    dfs = {"genome": RuleResults({"G1": empty}, "label", {"G1": "present"})}
+    dfs = {"genome": RuleResults({"G1": empty}, "label", ("label",), {"G1": "present"})}
     assert heatmaps(dfs, None, View("genome", taxa=[])) == []
 
 

@@ -1554,6 +1554,9 @@ class RuleResults(Mapping[str, pl.DataFrame]):
 
     groups: dict[str, pl.DataFrame]
     label: str  # the column of the rules' labels
+    # The columns describing each rule, the same for every genome or sample:
+    # the label, the Group and any additional columns asked for.
+    rule_cols: tuple[str, ...]
     # Per Group: its Presence ("present") or Coverage ("coverage_percentage")
     # column; "gene_count" at the gene level.
     value_cols: dict[str, str]
@@ -1844,6 +1847,7 @@ def _evaluate_genes(
     return RuleResults(
         dfs,
         label_col,
+        (label_col, group_col, *(additional_cols or [])),
         dict.fromkeys(dfs, "gene_count"),
         "abundance" if samples else None,
     )
@@ -1931,4 +1935,10 @@ def _evaluate_units(
                 pl.concat(frames), compiled, group_col, label_col, additional_cols
             )
             value_cols[group] = check_col
-    return RuleResults(dfs, label_col, value_cols, value_col)
+    return RuleResults(
+        dfs,
+        label_col,
+        (label_col, group_col, *(additional_cols or [])),
+        value_cols,
+        value_col,
+    )

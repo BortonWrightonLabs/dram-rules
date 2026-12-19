@@ -24,9 +24,6 @@ from dram_rules.rule_parser.rules import CompiledRules, RuleResults
 
 logger = logging.getLogger(__name__)
 
-# Significant figures of abundances in the wide tables' row key.
-ABUNDANCE_SIG_FIGS = 10
-
 pn.config.reuse_sessions = True
 pn.config.global_loading_spinner = True
 
@@ -152,43 +149,23 @@ def serve(results: dict[Path, dict], port: int, save: bool) -> None:
 
 
 def write_tables(dfs: dict[str, RuleResults], output_dir: Path) -> None:
-    """The vertical and wide tables, per Evaluation Level."""
-    for df_type, results in dfs.items():
-        y_col = df_type  # the table's row id column: "genome" or "sample"
+    """Per Evaluation Level, the vertical table and the wide ones: one row per
+    rule, one column per genome or sample, of Presence or Coverage and, with
+    abundances, of abundance in its own table."""
+    for level, results in dfs.items():
         df = pl.concat(results.values(), how="diagonal_relaxed")
-        val_cols = list(dict.fromkeys(results.value_cols.values()))
-        df.select([y_col, pl.all().exclude(y_col)]).write_csv(
-            output_dir / f"df_vertical_{df_type}.tsv", separator="\t"
+        df.select([level, pl.all().exclude(level)]).write_csv(
+            output_dir / f"df_vertical_{level}.tsv", separator="\t"
         )
-        # Abundances are part of the row key, so float noise in their last bits
-        # (from summing in a different order) would split a rule's row.
-        wide = df
+        rule = list(results.rule_cols)
+        values = list(dict.fromkeys(results.value_cols.values()))
+        df.pivot(on=level, index=rule, values=values).write_csv(
+            output_dir / f"df_{level}.tsv", separator="\t"
+        )
         if results.abundance:
-            wide = df.with_columns(
-                pl.col(results.abundance).round_sig_figs(ABUNDANCE_SIG_FIGS)
+            df.pivot(on=level, index=rule, values=results.abundance).write_csv(
+                output_dir / f"df_{level}_abundance.tsv", separator="\t"
             )
-        wide.pivot(
-            on=[y_col],
-            values=val_cols,
-            # drop taxonomy because taxonomy and genome have a relationship, so either we would
-            # need to concatenate columns awkwardly, or drop it, or make a taxonomy column which would
-            # blow up the dataframe
-            index=[
-                col
-                for col in wide.columns
-                if col
-                not in [
-                    *val_cols,
-                    y_col,
-                    "taxonomy",
-                    "gene_ids_present",
-                    "steps",
-                    "steps_present",
-                    "subunits",
-                    "subunits_present",
-                ]
-            ],
-        ).write_csv(output_dir / f"df_{df_type}.tsv", separator="\t")
 
 
 def title(rules_tsv: Path) -> str:

@@ -405,7 +405,9 @@ def test_each_sheet_matches_a_single_sheet_run(tmp_path):
         )
         assert tables(both / sheet).keys() == {
             "df_genome.tsv",
+            "df_genome_abundance.tsv",
             "df_sample.tsv",
+            "df_sample_abundance.tsv",
             "df_vertical_genome.tsv",
             "df_vertical_sample.tsv",
         }
@@ -657,29 +659,26 @@ def test_port_without_dashboard_errors(tmp_path):
     assert not (tmp_path / "out").exists()
 
 
-def test_wide_table_rows_ignore_float_noise_in_abundance(tmp_path):
-    from dram_rules.make_product import write_tables
-    from dram_rules.rule_parser.rules import RuleResults
+def test_wide_tables_have_one_row_per_rule_and_abundance_apart(tmp_path):
+    # Mcr's Mean Sample Abundance differs per genome; it once split its row.
+    out = run(tmp_path)
+    for level, unit in (("genome", "bin2"), ("sample", "S2")):
+        wide = pl.read_csv(out / f"df_{level}.tsv", separator="\t")
+        abundance = pl.read_csv(out / f"df_{level}_abundance.tsv", separator="\t")
+        assert wide["name"].to_list() == ["Mcr", "Cyc2"]
+        assert abundance["name"].to_list() == ["Mcr", "Cyc2"]
+        vertical = read(out, level)
+        column = "mean_sample_abundance" if level == "genome" else "sample_abundance"
+        expected = value(vertical, column, name="Mcr", **{level: unit})
+        assert value(abundance, unit, name="Mcr") == expected
+        assert column not in wide.columns
 
-    # The same rule's mean abundance, summed in two orders: 0.1 + 0.2 != 0.3.
-    df = pl.DataFrame(
-        {
-            "genome": ["bin1", "bin2"],
-            "name": ["Mcr", "Mcr"],
-            "present": [True, False],
-            "mean_sample_abundance": [0.1 + 0.2, 0.3],
-        }
-    )
-    results = RuleResults(
-        {"G1": df}, "name", {"G1": "present"}, "mean_sample_abundance"
-    )
-    write_tables({"genome": results}, tmp_path)
-    wide = pl.read_csv(tmp_path / "df_genome.tsv", separator="\t")
-    assert wide.to_dicts() == [
-        {"name": "Mcr", "mean_sample_abundance": 0.3, "bin1": True, "bin2": False}
-    ]
-    vertical = pl.read_csv(tmp_path / "df_vertical_genome.tsv", separator="\t")
-    assert vertical["mean_sample_abundance"].to_list() == [0.1 + 0.2, 0.3]
+
+def test_wide_tables_without_abundances_stand_alone(tmp_path):
+    out = run(tmp_path, mapping=None)
+    assert not list(out.glob("*_abundance.tsv"))
+    wide = pl.read_csv(out / "df_genome.tsv", separator="\t")
+    assert wide.columns == ["name", "group", "long_name", "tier", "bin1", "bin2"]
 
 
 TIERED_RULES = """\

@@ -28,7 +28,7 @@ def results(groups: dict[str, pl.DataFrame]) -> RuleResults:
         (c for c in ("sample_abundance", "mean_sample_abundance") if c in columns),
         None,
     )
-    return RuleResults(groups, "name", values, abundance)
+    return RuleResults(groups, "name", ("name",), values, abundance)
 
 
 def node_ids(nodes):
