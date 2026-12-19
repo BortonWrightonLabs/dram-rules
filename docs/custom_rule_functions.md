@@ -67,31 +67,17 @@ dram-rules --annotations raw-annotations.tsv --output_dir out \
 
 ### In the DRAM Pipeline
 
-DRAM does not have a dedicated parameter for custom functions yet. The
-`TRAITS` and `PRODUCT_HEATMAP` processes pass extra arguments to this library
-(its older `dram_viz` options, until DRAM switches to `dram-rules` when it
-bumps its `rules` submodule) from
-the process's `ext.args`, so a custom config can add `--functions`:
-
-```groovy
-// functions.config
-process {
-    withName: 'TRAITS' {
-        ext.args = '--functions /absolute/path/to/my_functions.py'
-    }
-    withName: 'PRODUCT_HEATMAP' {
-        ext.args = '--functions /absolute/path/to/my_functions.py'
-    }
-}
-```
+Give DRAM your functions files with `--functions`, comma separated, and the
+sheets whose rules call them with `--viz_custom`, `--traits_custom` or
+`--sum_custom`:
 
 ```bash
-nextflow run BortonWrightonLabs/DRAM -r dev ... -c functions.config
+nextflow run BortonWrightonLabs/DRAM -r dev ... \
+    --visualize --viz_custom my_rules.tsv --functions my_functions.py
 ```
 
-Use an absolute path that is readable inside the container (with Apptainer,
-paths under your home directory usually are). Rules that call your functions
-must be in the sheets you pass with `--trait_rules_tsv` or `--viz_rules_tsv`.
+DRAM stages the files into the Refine task, so they work with Docker and
+Apptainer, and changing one reruns Refine with `-resume`.
 
 ## How a Function Is Defined
 
