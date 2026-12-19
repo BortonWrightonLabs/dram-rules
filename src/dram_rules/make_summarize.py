@@ -19,6 +19,7 @@ from dram_rules.rule_parser.rules import (
     CompiledRules,
     Name,
     RuleError,
+    RuleResults,
     check_gene_level,
     walk,
 )
@@ -244,47 +245,50 @@ def count_derived(
     """`frames` (Derived Summarize Sheets) one after another, each Gene ID
     with one Gene Count column per genome: the genome's genes annotated with
     it. With a mapping file, then one `<abundance>_abundance_<sample>` Gene
-    Abundance column per sample, over those genes across all genomes, as in
-    `summarize_sheet`. None when there are no rows."""
+    Abundance column per sample, as in `summarize_sheet`. None when there are
+    no rows."""
     if not frames or not (df := pl.concat(frames)).height:
         return None
-    key = pl.col("gene_id").str.to_uppercase()
-    ids = df.select(key).to_series().implode()
-    counts = (
-        hits.hits.filter(pl.col("hit").is_in(ids))
-        .group_by("hit", "genome")
-        .agg(gene_count=pl.col("query_id").n_unique())
-        .pivot(on="genome", index="hit", values="gene_count")
+    # Each Gene ID, regardless of case, evaluated once as a rule of its own.
+    ids = df.select(pl.col("gene_id").str.to_uppercase().unique(maintain_order=True))
+    ids = ids.to_series().to_list()
+    sheet = CompiledRules(
+        rules={i: Name(i) for i in ids},
+        needed_features=set(ids),
+        needed_features_raw=set(ids),
+        features_by_rules={i: {i} for i in ids},
+        df=pl.DataFrame({"hit": ids, "group": ""}),
+        label_col="hit",
+        group_col="group",
     )
-    df = df.with_columns(hit=key).join(
-        counts, on="hit", how="left", maintain_order="left"
+    counts = gene_columns(hits.evaluate(sheet, "gene"), "hit", hits, abundance)
+    return (
+        df.with_columns(hit=pl.col("gene_id").str.to_uppercase())
+        .join(counts, on="hit", how="left", maintain_order="left")
+        .drop("hit")
     )
-    genomes = [
-        pl.col(g).fill_null(0) if g in counts.columns else pl.lit(0).alias(g)
-        for g in hits.genomes
+
+
+def gene_columns(
+    results: RuleResults, label: str, hits: Hits, abundance: Abundance
+) -> pl.DataFrame:
+    """Each rule's `label`, then one Gene Count column per genome and, with a
+    mapping file, one `<abundance>_abundance_<sample>` Gene Abundance column
+    per sample: summed over the rule's genes, or averaged (0 if it holds for
+    no gene)."""
+    rules = pl.concat(results.values())
+    counts = rules.select(label, pl.col("gene_count").struct.unnest())
+    if not results.abundance:
+        return counts
+    columns = {f"{abundance}_abundance_{s}": s for s in hits.samples}
+    sums = [
+        pl.col(results.abundance).struct.field(s).alias(c) for c, s in columns.items()
     ]
-    columns = []
-    if hits.samples is not None:
-        # Each gene once per Gene ID and sample, however many Hits carry it.
-        # Pivoted to the output names, so samples can't collide with genomes.
-        name = {s: f"{abundance}_abundance_{s}" for s in hits.samples}
-        sums = (
-            hits.sample_hits.filter(pl.col("hit").is_in(ids))
-            .unique(["hit", "genome", "query_id", "sample"])
-            .group_by("hit", "sample")
-            .agg(pl.col("sample_abundance").sum())
-            .with_columns(pl.col("sample").replace_strict(name))
-            .pivot(on="sample", index="hit", values="sample_abundance")
-        )
-        df = df.join(sums, on="hit", how="left", maintain_order="left")
-        genes = pl.sum_horizontal(genomes)
-        for c in name.values():
-            total = pl.col(c).fill_null(0.0) if c in sums.columns else pl.lit(0.0)
-            if abundance == "mean":
-                # A Gene ID no gene carries gets 0, not NaN.
-                total = pl.when(genes > 0).then(total / genes).otherwise(0.0)
-            columns.append(total.alias(c))
-    return df.select(*DERIVED_COLUMNS, SHEET_COLUMN, *genomes, *columns)
+    if abundance == "mean":
+        genes = pl.lit(rules["gene_count"].struct.unnest().sum_horizontal())
+        # A rule that holds for no gene gets 0, not NaN.
+        sums = [pl.when(genes > 0).then(s / genes).otherwise(0.0) for s in sums]
+    return counts.with_columns(rules.select(*sums))
 
 
 def summarize_sheet(
@@ -292,25 +296,13 @@ def summarize_sheet(
 ) -> pl.DataFrame | None:
     """One row per rule, in sheet order: the label, the Group (as GROUP_COLUMN)
     and the SUMMARY_COLUMNS the sheet has in COLUMN_ORDER, `name` (as
-    SHEET_COLUMN), then one Gene Count column per genome. With a mapping file,
-    then one `<abundance>_abundance_<sample>` Gene Abundance column per sample.
-    Rules left out by `include_when` are absent; None if no rule is left."""
+    SHEET_COLUMN), then `gene_columns`. Rules left out by `include_when` are
+    absent; None if no rule is left."""
     label, group = compiled.label_col, compiled.group_col
-    dfs = hits.evaluate(compiled, "gene")
-    if not dfs:
+    results = hits.evaluate(compiled, "gene")
+    if not results:
         return None
-    rules = pl.concat(dfs.values())
-    counts = rules.select(label, pl.col("gene_count").struct.unnest())
-    if dfs.abundance:
-        columns = {f"{abundance}_abundance_{s}": s for s in hits.samples}
-        sums = [
-            pl.col(dfs.abundance).struct.field(s).alias(c) for c, s in columns.items()
-        ]
-        if abundance == "mean":
-            genes = pl.lit(rules["gene_count"].struct.unnest().sum_horizontal())
-            # A rule that holds for no gene gets 0, not NaN.
-            sums = [pl.when(genes > 0).then(s / genes).otherwise(0.0) for s in sums]
-        counts = counts.with_columns(rules.select(*sums))
+    counts = gene_columns(results, label, hits, abundance)
     kept = {
         GROUP_COLUMN: pl.col(group),
         **{c: pl.col(c) for c in SUMMARY_COLUMNS if c in compiled.df.columns},
