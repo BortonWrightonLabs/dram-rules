@@ -12,7 +12,7 @@ import panel as pn
 import polars as pl
 
 from dram_rules.apps.heatmap import Dashboard, write_heatmaps
-from dram_rules.definitions import TIER_COLUMN
+from dram_rules.definitions import SUMMARIZE_DIR, TIER_COLUMN, VISUALIZE_DIR
 from dram_rules.heatmaps import META_LABEL, META_VALUE
 from dram_rules.hits import Hits
 from dram_rules.processing.process_annotations import (
@@ -120,31 +120,35 @@ def visualize(
 
 
 def save_visualized(
+    out: Path,
     sheets: dict[Path, tuple[Path, CompiledRules]],
     results: dict[Path, dict],
     save_needed_features: bool,
 ) -> None:
-    """Write each sheet's tables and heatmaps (and Gene IDs) to its folder."""
-    for output_dir, (rules_tsv, compiled) in sheets.items():
-        if not results[output_dir]["dfs"]["genome"]:
+    """Write each sheet's tables (and Gene IDs) to out/SUMMARIZE/<folder> and
+    its heatmaps to out/VISUALIZE/<folder>."""
+    for folder, (rules_tsv, compiled) in sheets.items():
+        result = results[folder]
+        if not result["dfs"]["genome"]:
             logger.warning(f"{rules_tsv}: include_when left out every rule; skipped")
             continue
-        output_dir.mkdir(parents=True, exist_ok=True)
-        write_tables(results[output_dir]["dfs"], output_dir)
+        tables, maps = out / SUMMARIZE_DIR / folder, out / VISUALIZE_DIR / folder
+        tables.mkdir(parents=True, exist_ok=True)
+        maps.mkdir(parents=True, exist_ok=True)
+        write_tables(result["dfs"], tables)
         if save_needed_features:
-            (output_dir / "needed_features.txt").write_text(
+            (tables / "needed_features.txt").write_text(
                 "\n".join(compiled.needed_features_raw)
             )
-        result = results[output_dir]
-        write_heatmaps(result["dfs"], result["meta"], output_dir, result["title"])
-        logger.info(f"Visualized {rules_tsv} in {output_dir}")
+        write_heatmaps(result["dfs"], result["meta"], maps, result["title"])
+        logger.info(f"Visualized {rules_tsv} in {tables} and {maps}")
 
 
-def serve(results: dict[Path, dict], port: int, save: bool) -> None:
+def serve(out: Path, results: dict[Path, dict], port: int, save: bool) -> None:
     """Serve the live dashboard of the (one) sheet; each browser session gets
-    its own Dashboard, saving downloads to the sheet's folder if `save`."""
-    [(output_dir, args)] = results.items()
-    output_dir = output_dir if save else None
+    its own Dashboard, saving downloads to out/VISUALIZE/<folder> if `save`."""
+    [(folder, args)] = results.items()
+    output_dir = out / VISUALIZE_DIR / folder if save else None
     pn.serve(lambda: Dashboard(**args, output_dir=output_dir), port=port)
 
 

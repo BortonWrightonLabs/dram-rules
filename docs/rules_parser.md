@@ -119,9 +119,9 @@ dram-rules --annotations raw-annotations.tsv --output_dir rule-test \
 
 Use `--traits_custom` with `--traits`, or `--sum_custom` with `--summarize`
 (with `--topics none --ecos none` for only your sheets). Several sheets are
-comma separated. The tables and heatmaps are written to
-`rule-test/visualize/my_rules/` (`rule-test/traits/<sheet>/` and
-`rule-test/summarize/` for the other refinements). If your sheet's columns aren't
+comma separated. The tables are written to `rule-test/SUMMARIZE/my_rules/`
+and the heatmaps to `rule-test/VISUALIZE/my_rules/` (`TRAITS/<sheet>/` inside
+each for traits; the summaries go in `rule-test/SUMMARIZE/`). If your sheet's columns aren't
 named as above, `-lc`, `-acc` and `-gc` name its label, alias and Group
 columns.
 
@@ -571,7 +571,7 @@ should not fall back to its other parts.
 ### Inspecting Required Features
 
 When running `dram-rules --viz` directly, add `--save_needed_features` to
-write `needed_features.txt` in each sheet's folder. This lists the Gene IDs collected from the
+write `needed_features.txt` in each sheet's `SUMMARIZE/<sheet>/` folder. This lists the Gene IDs collected from the
 expanded rules and can help diagnose spelling, capitalization, qualification,
 and alias-expansion problems. Column names, numbers, and other literal function
 arguments are not included.

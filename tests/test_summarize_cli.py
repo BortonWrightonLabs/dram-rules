@@ -68,7 +68,7 @@ def invoke(tmp_path: Path, *args: str, annotations: str = ANNOTATIONS):
 def run(tmp_path: Path, *args: str, **kwargs) -> Path:
     result = invoke(tmp_path, *args, **kwargs)
     assert result.exit_code == 0, result.output + repr(result.exception)
-    return tmp_path / "out" / "summarize"
+    return tmp_path / "out" / "SUMMARIZE"
 
 
 def write(tmp_path: Path, name: str, text: str) -> str:
@@ -322,7 +322,7 @@ def test_coverage_options_are_an_error_naming_the_rule(tmp_path):
     assert result.exit_code != 0
     assert "Methanogenesis" in str(result.exception)
     assert "coverage" in str(result.exception)
-    assert not (tmp_path / "out" / "summarize").exists()
+    assert not (tmp_path / "out" / "SUMMARIZE").exists()
 
 
 def test_null_trna_file_adds_nothing(tmp_path):
@@ -403,7 +403,7 @@ def test_summarize_skips_visualize_only_ecos_with_a_warning(
 ):
     with caplog.at_level("WARNING", logger="dram_rules"):
         out = run(tmp_path, "--viz", "--sum", "--ecos", "gut,legacy")
-    assert sorted(p.name for p in (out.parent / "visualize").iterdir()) == [
+    assert sorted(p.name for p in (out.parent / "VISUALIZE").iterdir()) == [
         "gut",
         "legacy",
     ]
@@ -667,15 +667,16 @@ def test_each_refinement_in_a_combined_run_matches_running_it_alone(tmp_path):
         tmp_path, *shared, *(a for args in refinements.values() for a in args)
     ).parent
     combined = files(out)
+    seen = set()
     for refinement, args in refinements.items():
         shutil.rmtree(out)
         run(tmp_path, *shared, *args)
         alone = files(out)
-        assert alone.keys() == {
-            k for k in combined if k.startswith(refinement + "/")
-        }, refinement
+        assert alone and not alone.keys() & seen, refinement  # each writes its own
+        seen |= alone.keys()
         for key, df in alone.items():
             assert df.equals(combined[key]), key
+    assert seen == combined.keys()
 
 
 def test_custom_summarize_sheets_carry_rule_tiers(tmp_path):
