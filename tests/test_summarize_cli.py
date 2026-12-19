@@ -195,6 +195,28 @@ def test_gene_abundance_counts_each_gene_once(
     assert gene_abundance("mean") == expected_mean
 
 
+@pytest.mark.parametrize("abundance", ["sum", "mean"])
+def test_gene_id_rules_count_as_the_evaluator_does(tmp_path, abundance):
+    # Gene IDs and their `|` are counted from the Hits at once; `K2 & K2` is the
+    # same rule, but only the Evaluator takes it, gene by gene.
+    sheet = (
+        "name\ttopic_ecosystem\trule\n"
+        "Either\tE\tK1 | K2\nEither2\tE\tK1 | (K2 & K2)\n"
+        "One\tE\tK2\nOne2\tE\tK2 & K2\n"
+    )
+    df = summarize(
+        tmp_path,
+        sheet,
+        annotations=ONCE_ANNOTATIONS + "h1\tH\tK2\nh2\tH\tK7\n",
+        mapping="Geneid\tS\tT\ng1\t10\t1\ng2\t4\t0\nh1\t3\t2\n",
+        abundance=abundance,
+    )
+    rows = {r.pop("name"): r for r in df.to_dicts()}
+    assert rows["Either"]["G"] == 2 and rows["One"]["H"] == 1
+    assert rows["Either"] == rows["Either2"]
+    assert rows["One"] == rows["One2"]
+
+
 def test_unmapped_genes_count_as_zero_in_the_mean(tmp_path):
     # The mapping file lists only g1, so g2 counts as 0 and stays a gene of the rule.
     df = summarize(

@@ -1698,6 +1698,58 @@ def _with_rule_columns(
     )
 
 
+def _any_gene_id(expr: Expr) -> set[str] | None:
+    """The uppercase Gene IDs of a rule that holds for a gene carrying any of
+    them (one Gene ID, or Gene IDs joined by `|`); None for any other rule."""
+    match expr:
+        case Name(value=value):
+            return {value.upper()}
+        case Or(parts=parts):
+            ids = [_any_gene_id(p) for p in parts]
+            return None if any(i is None for i in ids) else set().union(*ids)
+    return None
+
+
+def _count_any_of(
+    any_of: dict[str, set[str]],
+    hits: pl.DataFrame,
+    genes: pl.DataFrame,
+    genomes: list[str],
+    samples: list[str],
+    sums: dict[str, np.ndarray],
+) -> dict[str, list[int]]:
+    """Gene Counts per genome of the rules in `any_of` (rule: its Gene IDs),
+    adding their genes' abundances to `sums`. From the Hits at once, as the
+    Evaluator would find gene by gene: a gene counts once however many of the
+    rule's Gene IDs it carries."""
+    counts = {rn: [0] * len(genomes) for rn in any_of}
+    if not any_of:
+        return counts
+    pairs = pl.DataFrame(
+        [(rn, i) for rn, ids in any_of.items() for i in ids],
+        schema={"rule": pl.String, "hit": pl.String},
+        orient="row",
+    )
+    held = (
+        hits.join(pairs, on="hit")
+        .select("rule", "genome", "query_id")
+        .drop_nulls()
+        .unique()
+    )
+    index = {g: i for i, g in enumerate(genomes)}
+    for rn, genome, n in held.group_by("rule", "genome").len().iter_rows():
+        counts[rn][index[genome]] = n
+    if samples:
+        # One row per annotation row; a gene's abundance is the same on each.
+        genes = genes.unique(["query_id", "genome"], keep="first", maintain_order=True)
+        gene_abundance = genes.select(pl.col(samples).cast(pl.Float64)).to_numpy()
+        rows = genes.select("query_id", "genome").with_row_index("row")
+        by_rule = held.join(rows, on=["query_id", "genome"]).group_by("rule").agg("row")
+        for rn, gene_rows in by_rule.iter_rows():
+            sums[rn] += gene_abundance[gene_rows].sum(axis=0)
+    return counts
+
+
 def _evaluate_genes(
     compiled: CompiledRules,
     hits: pl.DataFrame,
@@ -1732,11 +1784,14 @@ def _evaluate_genes(
     hits_by_genome = hits.partition_by("genome", as_dict=True)
     no_hits = hits.clear()
 
-    counts: dict[str, list[int]] = {rn: [] for _, names in groups for rn in names}
+    names = [rn for _, group_names in groups for rn in group_names]
     # Per rule, abundance per sample summed over genomes as they are evaluated:
     # a vector per (genome, rule) would need genomes x rules x samples values.
-    sums = {rn: np.zeros(len(samples)) for rn in counts}
-    for genome in genomes:
+    sums = {rn: np.zeros(len(samples)) for rn in names}
+    any_of = {rn: ids for rn in names if (ids := _any_gene_id(rules[rn])) is not None}
+    counts = _count_any_of(any_of, hits, genes, genomes, samples, sums)
+    evaluated = {rn: [] for rn in names if rn not in any_of}
+    for genome in genomes if evaluated else ():
         genome_genes = genes_by_genome.get((genome,), genes.clear())
         gene_names = genome_genes["query_id"].to_list()
         if samples:  # genes x samples
@@ -1756,12 +1811,13 @@ def _evaluate_genes(
             "query_id",
             annotations.filter(pl.col("genome") == genome),
         )
-        for rn, genome_counts in counts.items():
+        for rn, genome_counts in evaluated.items():
             with _in_rule(rn):
                 present = ev.evaluate(rules[rn]).astype(bool)
             genome_counts.append(count := int(present.sum()))
             if samples and count:  # most rules hold for no gene of a genome
                 sums[rn] += gene_abundance[present].sum(axis=0)
+    counts.update(evaluated)
 
     dfs = {}
     for group, names in groups:
