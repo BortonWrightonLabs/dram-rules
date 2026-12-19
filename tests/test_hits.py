@@ -110,3 +110,11 @@ def test_annotations_without_a_genome_column_are_an_error(tmp_path):
     annotations = ANNOTATIONS.replace("input_fasta", "bin", 1)
     with pytest.raises(ValueError, match="genome columns"):
         load(tmp_path, sheet("K00399"), annotations=annotations)
+
+
+def test_a_named_genome_column_is_used_and_never_falls_back(tmp_path):
+    annotations = write(tmp_path, "anno.tsv", ANNOTATIONS)
+    hits = Hits.load(annotations, [sheet("K00399")], fasta_column="Completeness")
+    assert hits.genomes == ["80", "90"]
+    with pytest.raises(ValueError, match=r"genome columns \['contig'\]"):
+        Hits.load(annotations, [sheet("K00399")], fasta_column="contig")

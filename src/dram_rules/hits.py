@@ -50,19 +50,25 @@ class Hits:
         annotations: Path,
         sheets: Iterable[CompiledRules],
         *,
-        fasta_column: str = DEFAULT_FASTA_COLUMN,
+        fasta_column: str | None = None,
         trna: Path | None = None,
         mapping: Path | None = None,
     ) -> Hits:
         """The Hits of every Gene ID the `sheets` need. The genome column is
-        `fasta_column` or the first of its backups; `trna` is a tRNAscan file
+        `fasta_column`, or when it isn't given the first of the default and its
+        backups; `trna` is a tRNAscan file
         and `mapping` a mapping file of abundances per gene or per genome.
         Raises ValueError for annotations without a genome column, or a
         mapping file that matches neither genes nor genomes."""
         sheets = list(sheets)
         genes = scan_tsv(annotations, infer_schema_length=10_000)
         names = genes.collect_schema().names()
-        candidates = [fasta_column, *BACKUP_FASTA_COLUMNS]
+        # A column the user named never falls back: a typo would quietly group by genome.
+        candidates = (
+            [fasta_column]
+            if fasta_column
+            else [DEFAULT_FASTA_COLUMN, *BACKUP_FASTA_COLUMNS]
+        )
         column = next((c for c in candidates if c in names), None)
         if column is None:
             raise ValueError(

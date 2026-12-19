@@ -117,7 +117,7 @@ dram-rules --annotations <path/to/annotations.tsv> --output_dir <path/to/output/
 
 Instead of a mapping file, the annotations can carry the abundances as Sample Columns: one column per sample, headed `sample:<name>` (DRAM writes them when given a mapping file; `join_mapping` in `dram_rules.processing.process_annotations` attaches one in Python). They are read as genome abundances when every gene of each genome has the same values, so a genome's tRNAs still count in its samples, and as gene abundances otherwise. Sample Columns are never searched for Gene IDs. When `--mapping` is given too, it is used and the Sample Columns are ignored, with a warning.
 
-Genomes are named by the annotations' `input_fasta` column, or else `fasta` or `sample`. `--fasta_column`/`-f` names another column.
+Genomes are named by the annotations' `input_fasta` column, or else `fasta` or `sample`. `--fasta_column`/`-f` names another column, such as a contig column to report per contig; a column it names must be in the annotations, with no fallback.
 
 #### Outputs
 

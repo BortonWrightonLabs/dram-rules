@@ -115,8 +115,7 @@ def compile_sheets(
 @click.option(
     "--fasta_column",
     "-f",
-    default=DEFAULT_FASTA_COLUMN,
-    help=f"Annotations column of genome names; falls back to {BACKUP_FASTA_COLUMNS}",
+    help=f"Annotations column the tables report per, such as genome names; if not given, the first of {[DEFAULT_FASTA_COLUMN, *BACKUP_FASTA_COLUMNS]} the annotations have",
 )
 @click.option(
     "--output_dir",
