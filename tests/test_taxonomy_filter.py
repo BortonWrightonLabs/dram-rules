@@ -28,7 +28,7 @@ def results(groups: dict[str, pl.DataFrame]) -> RuleResults:
         (c for c in ("sample_abundance", "mean_sample_abundance") if c in columns),
         None,
     )
-    return RuleResults(groups, values, abundance)
+    return RuleResults(groups, "name", values, abundance)
 
 
 def node_ids(nodes):
@@ -352,8 +352,6 @@ class TaxonomyFilterTests(unittest.TestCase):
         source = dashboard.plot_view[0].object.renderers[0].data_source.data
         self.assertEqual(list(source["sample"]), ["sample1"])
         self.assertEqual(list(source["sample_abundance"]), [10.0])
-        with_taxonomy = self.frame
-        self.assertIs(dashboard.filter_by_taxonomy(with_taxonomy), with_taxonomy)
 
     def test_without_taxonomy(self):
         frame = self.frame.drop("taxonomy")
@@ -362,12 +360,11 @@ class TaxonomyFilterTests(unittest.TestCase):
         )
         self.assertIsNone(dashboard.taxonomy_filter)
         self.assertEqual(self.plotted_genomes(dashboard)[0], ["g1", "g2", "g3", "g4"])
-        with_tree = self.dashboard(selected_tax_tree=[])
-        self.assertIs(with_tree.filter_by_taxonomy(frame), frame)
 
     def test_html_export_and_restoring_selection(self):
         dashboard = self.dashboard(selected_tax_tree=[self.taxonomies[0]])
         exported = self.output_dir / "heatmap_genome_presence_coverage.html"
+        dashboard.download_heatmap()
         html = exported.read_text()
         self.assertIn('"g1"', html)
         self.assertNotIn('"g3"', html)
@@ -445,8 +442,6 @@ class TaxonomyFilterTests(unittest.TestCase):
             self.dfs["genome"]["All"]["coverage_percentage"].to_list(),
             [0.1, 0.5, None, 1.0],
         )
-        unsorted = pl.DataFrame({"genome": ["b", "a", "a", None], "row": [0, 1, 2, 3]})
-        self.assertEqual(dashboard.sort_rows(unsorted)["row"].to_list(), [1, 2, 0, 3])
 
 
 if __name__ == "__main__":

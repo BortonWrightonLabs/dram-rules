@@ -248,15 +248,56 @@ def test_row_reading_rule_with_mapping(tmp_path):
 
 def test_rules_named_in_label_column(tmp_path):
     out = run(tmp_path, rules=RULES.replace("name\t", "label\t", 1), mapping=None)
-    assert set(read(out, "genome")["name"]) == {"Mcr", "Cyc2"}
+    assert set(read(out, "genome")["label"]) == {"Mcr", "Cyc2"}
     assert (out / "heatmap_genome_presence_coverage.html").exists()
 
 
 def test_rules_named_by_label_column_option(tmp_path):
     rules = RULES.replace("name\t", "trait\t", 1)
     out = run(tmp_path, "-lc", "trait", rules=rules, mapping=None)
-    assert set(read(out, "genome")["name"]) == {"Mcr", "Cyc2"}
+    assert set(read(out, "genome")["trait"]) == {"Mcr", "Cyc2"}
     assert (out / "heatmap_genome_presence_coverage.html").exists()
+
+
+def test_gene_id_labelled_sheet_keeps_its_label_column(tmp_path):
+    from dram_rules.heatmaps import View, heatmaps
+
+    rules = RULES.replace("name\t", "gene_id\t", 1)
+    out = run(tmp_path, rules=rules, mapping=None)
+    assert set(read(out, "genome")["gene_id"]) == {"Mcr", "Cyc2"}
+    wide = pl.read_csv(out / "df_genome.tsv", separator="\t")
+    assert set(wide["gene_id"]) == {"Mcr", "Cyc2"}
+
+    from dram_rules.hits import Hits
+    from dram_rules.make_product import load_sheet, visualize
+
+    compiled = load_sheet(tmp_path / "rules.tsv", None, ())
+    hits = Hits.load(tmp_path / "anno.tsv", [compiled])
+    [result] = visualize({tmp_path: (tmp_path / "rules.tsv", compiled)}, hits).values()
+    [group] = heatmaps(result["dfs"], None, View("genome"))
+    assert group.x == "gene_id" and set(group.df["gene_id"]) == {"Mcr", "Cyc2"}
+
+
+def test_label_option_keeps_the_sheets_name_column(tmp_path):
+    from dram_rules.make_product import load_sheet
+
+    (tmp_path / "rules.tsv").write_text(
+        "name\tlabel\tgroup\trule\nmethyl\tMcr\tG1\tK00399\n"
+    )
+    compiled = load_sheet(tmp_path / "rules.tsv", None, (), label_col="label")
+    assert compiled.label_col == "label"
+    assert compiled.df.select("name", "label", "long_name").row(0) == (
+        "methyl",
+        "Mcr",
+        "Mcr",
+    )
+
+
+def test_common_aliases_reach_a_sheet_not_labelled_name(tmp_path):
+    (tmp_path / "mine_common.tsv").write_text("name\talias\trule\n\tmcr\tK00399\n")
+    rules = "label\tgroup\trule\nMcr\tG1\t@mcr\n"
+    out = run(tmp_path, "-c", str(tmp_path / "mine_common.tsv"), rules=rules)
+    assert value(read(out, "genome"), "present", label="Mcr", genome="bin2") is True
 
 
 # Labelled, aliased and grouped by columns the lookup doesn't know.
@@ -280,8 +321,8 @@ def test_column_overrides_read_custom_sheets_not_built_in(tmp_path, refinement):
     )  # fmt: skip
     folder = tmp_path / "out" / refinement.strip("-").replace("viz", "visualize")
     genome = read(folder / "mine", "genome")
-    assert value(genome, "present", name="Mcr", genome="bin2") is True
-    assert value(genome, "my_group", name="Cyc2", genome="bin1") == "G2"
+    assert value(genome, "present", my_label="Mcr", genome="bin2") is True
+    assert value(genome, "my_group", my_label="Cyc2", genome="bin1") == "G2"
     built_in = folder / ("gut" if refinement == "--viz" else "default")
     assert (built_in / "df_vertical_genome.tsv").exists()
 
@@ -315,8 +356,8 @@ Cyc2_repCluster1\tcyc2\tIron
 def test_summarize_sheet_draws_a_heatmap(tmp_path):
     out = run(tmp_path, rules=SUMMARIZE_SHEET, mapping=None)
     df = read(out, "genome")
-    assert value(df, "present", genome="bin1", name="K00399") is True
-    assert value(df, "present", genome="bin2", name="Cyc2_repCluster1") is False
+    assert value(df, "present", genome="bin1", gene_id="K00399") is True
+    assert value(df, "present", genome="bin2", gene_id="Cyc2_repCluster1") is False
     assert list(out.glob("*.html"))
 
 
@@ -629,7 +670,9 @@ def test_wide_table_rows_ignore_float_noise_in_abundance(tmp_path):
             "mean_sample_abundance": [0.1 + 0.2, 0.3],
         }
     )
-    results = RuleResults({"G1": df}, {"G1": "present"}, "mean_sample_abundance")
+    results = RuleResults(
+        {"G1": df}, "name", {"G1": "present"}, "mean_sample_abundance"
+    )
     write_tables({"genome": results}, tmp_path)
     wide = pl.read_csv(tmp_path / "df_genome.tsv", separator="\t")
     assert wide.to_dicts() == [

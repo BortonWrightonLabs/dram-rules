@@ -15,7 +15,8 @@ from bokeh.resources import INLINE
 from bokeh.transform import factor_cmap, linear_cmap, log_cmap
 from panel_material_ui import Tree
 
-from dram_rules.definitions import TAXONOMY_RANKS_REGEX, TIER_COLUMN
+from dram_rules.definitions import TAXONOMY_RANKS_REGEX
+from dram_rules.heatmaps import Heatmap, View, color_options, frames, heatmaps
 from dram_rules.rule_parser.rules import RuleResults
 
 pn.extension("tabulator", "katex", template="bootstrap")
@@ -25,6 +26,8 @@ PALETTE_CONTINUOUS = Cividis256
 
 HEATMAP_CELL_HEIGHT = 15
 HEATMAP_CELL_WIDTH = 15
+# Drawn instead when the taxonomy filter leaves no genome.
+NO_GENOMES = "No genomes match the selected taxonomy."
 
 
 def heatmap(
@@ -138,6 +141,51 @@ def heatmap(
     return p
 
 
+def figures(maps: list[Heatmap]) -> list:
+    """Bokeh figures of `maps`, side by side: only the first shows its y axis."""
+    return [
+        heatmap(
+            h.df,
+            x_col=h.x,
+            y_col=h.y,
+            c_col=h.color,
+            tooltip_cols=h.tooltips,
+            title=h.title,
+            c_max=h.c_max,
+            **({"y_axis_location": None} if i else {}),
+        )
+        for i, h in enumerate(maps)
+    ]
+
+
+def heatmap_path(output_dir: Path, level: str, color: str) -> Path:
+    """Where the heatmap of `level` coloured by `color` is saved."""
+    return output_dir / f"heatmap_{level}_{color.replace('/', '_')}.html"
+
+
+def save_html(models: list, path: Path, title: str) -> None:
+    """Write Bokeh `models`, in a row, as one offline HTML file."""
+    path.write_text(
+        file_html(row(*models), INLINE, title=title, _always_new=True),
+        encoding="utf-8",
+    )
+
+
+def write_heatmaps(
+    dfs: dict[str, RuleResults],
+    meta: pl.DataFrame | None,
+    output_dir: Path,
+    title: str,
+) -> None:
+    """Save every heatmap of a sheet, unfiltered: one file per Evaluation Level
+    and colour."""
+    for level, colors in color_options(dfs).items():
+        for color in colors:
+            maps = heatmaps(dfs, meta, View(level, color))
+            models = figures(maps) or [Div(text=NO_GENOMES)]
+            save_html(models, heatmap_path(output_dir, level, color), title)
+
+
 class Dashboard(pn.viewable.Viewer):
     """
     A class representing a dashboard for visualizing data.
@@ -227,20 +275,13 @@ class Dashboard(pn.viewable.Viewer):
                 ]
             )
 
-        column_options = {
-            k: ["presence/coverage", *([r.abundance] if r.abundance else [])]
-            for k, r in self.dfs.items()
-        }
-
         self.column_options = pn.widgets.NestedSelect(
             label="Y and C columns",
-            options=column_options,
+            options=color_options(self.dfs),
             levels=["Y Column", "Color Column"],
         )
 
         self._init_view()
-        if self._output_dir:  # no output_dir: save nothing until asked
-            self.download_heatmap()
 
     def __panel__(self, *args, **kwargs):
         return self.view
@@ -265,7 +306,7 @@ class Dashboard(pn.viewable.Viewer):
                             f"{group} df",
                             pn.widgets.Tabulator(df.to_pandas(), page_size=50),
                         )
-                        for group, df, _ in self._frames(self.y_col)
+                        for group, df, _, _ in frames(self.dfs, self.meta, self.y_col)
                     ],
                 )
             ],
@@ -278,106 +319,33 @@ class Dashboard(pn.viewable.Viewer):
             ],
         )
 
-    def _frames(self, level: str) -> list[tuple[str, pl.DataFrame, str]]:
-        """(title, frame, value column) per Group at `level`, after the genomes'
-        Completeness and Contamination at the genome level."""
-        results = self.dfs[level]
-        frames = [(g, df, results.value_cols[g]) for g, df in results.items()]
-        if level == "genome" and self.meta is not None:
-            frames.insert(0, ("Meta", self.meta, "value"))
-        return frames
-
     @property
     def y_col(self):
         return self.column_options.value["Y Column"]
-
-    @y_col.setter
-    def y_col(self, value):
-        self.column_options.value["Y Column"] = value
 
     @property
     def color_col(self):
         return self.column_options.value["Color Column"]
 
-    @color_col.setter
-    def color_col(self, value):
-        self.column_options.value["Color Column"] = value
+    def current_view(self) -> View:
+        """The heatmaps the widgets ask for."""
+        taxa = None
+        if self.taxonomy_filter is not None:
+            # Node ids are whole lineages, so a genome shows when the node of its
+            # own lineage is selected (a selected ancestor alone doesn't match).
+            taxa = [n["id"].replace("; ", ";") for n in self.taxonomy_filter.value]
+        return View(
+            self.y_col,
+            self.color_col,
+            self.min_coverage,
+            taxa,
+            self.tax_axis_rank.value if self.tax_axis_filter.value else None,
+        )
 
     def update_plot(self, event=None):
-        """
-        Make the product plot
-        """
-        charts = []
-        y_mode = self.y_col
-        c_mode = self.color_col
-        for group, df, value_col in self._frames(y_mode):
-            if "presence/coverage" not in c_mode and c_mode not in df.columns:
-                continue  # Completeness and Contamination have no abundances
-            df = self.filter_by_taxonomy(df)
-            if df.is_empty():
-                continue
-            tooltip_cols = df.columns
-            if TIER_COLUMN in df.columns:  # Bokeh shows a missing value as "???"
-                df = df.with_columns(pl.col(TIER_COLUMN).fill_null(""))
-            kw = {"y_col": y_mode}
-            if (
-                not charts
-                and y_mode == "genome"
-                and self.tax_axis_filter.value
-                and "taxonomy" in df.columns
-            ):
-                df = df.with_columns(taxonomy_label=self.taxonomy_label())
-                kw["y_col"] = "taxonomy_label"
-            if charts:
-                kw["y_axis_location"] = None
-            if "presence/coverage" in c_mode:
-                c_col = value_col
-                if c_col == "coverage_percentage" and self.min_coverage > 0:
-                    df = df.with_columns(
-                        pl.when(pl.col(c_col) < self.min_coverage)
-                        .then(0)
-                        .otherwise(pl.col(c_col))
-                        .alias(c_col)
-                    )
-            elif "abundance" in c_mode:
-                c_col = c_mode
-                kw["c_max"] = df[c_col].max()
-                if kw["c_max"] == 0:
-                    kw["c_max"] = 1
-
-            df = self.sort_rows(df)
-
-            hm = heatmap(
-                df,
-                x_col="name",
-                c_col=c_col,
-                tooltip_cols=tooltip_cols,
-                title=group,
-                **kw,
-            )
-            # insert metadata at the beginning so it shows as the first hm, regardless of the order of the dfs dict
-            # if group == "Metadata":
-            #     charts.insert(0, hm)
-            # else:
-            charts.append(hm)
-
-        self.plot_view[:] = charts or [
-            pn.pane.Markdown("No genomes match the selected taxonomy.")
-        ]
-
-    def taxonomy_label(self) -> pl.Expr:
-        """Y label for "Show Taxonomy on Y Axis": "<rank> | <genome>", e.g.
-        "g__Escherichia | genome1", so genomes sharing a taxon keep their own
-        rows. Genomes without that rank, or with an empty one ("g__"), are
-        labelled by genome alone."""
-        rank = list(TAXONOMY_RANKS_REGEX).index(self.tax_axis_rank.value)
-        taxon = (
-            pl.col("taxonomy").str.split(";").list.get(rank, null_on_oob=True)
-        ).str.strip_chars()
-        taxon = pl.when(~taxon.str.contains(r"^[a-z]__$")).then(taxon)
-        return pl.concat_str(taxon, pl.col("genome"), separator=" | ").fill_null(
-            pl.col("genome")
-        )
+        """Draw the heatmaps of the current view."""
+        maps = heatmaps(self.dfs, self.meta, self.current_view())
+        self.plot_view[:] = figures(maps) or [pn.pane.Markdown(NO_GENOMES)]
 
     def reset_filters(self, event=None):
         """
@@ -395,28 +363,6 @@ class Dashboard(pn.viewable.Viewer):
             self.tax_axis_rank.visible = False
             self.tax_axis_rank.value = "genus"
 
-    def filter_by_taxonomy(self, df: pl.DataFrame) -> pl.DataFrame:
-        """
-        Filter the dataframes by selected taxonomy ranks
-        """
-        if (
-            self.taxonomy_filter is None
-            or self.y_col != "genome"
-            or "taxonomy" not in df.columns
-        ):
-            return df
-        # Node ids are whole lineages, so a genome shows when the node of its own
-        # lineage is selected (a selected ancestor alone doesn't match).
-        selected = [
-            node["id"].replace("; ", ";") for node in self.taxonomy_filter.value
-        ]
-        # Genomes without a taxonomy aren't in the tree; always show them.
-        df = df.filter(
-            pl.col("taxonomy").is_in(selected) | pl.col("taxonomy").is_null()
-        )
-
-        return df
-
     def reveal_tax_axis_rank_selector(
         self, event=None, tax_axis_filter_value: bool | None = None
     ):
@@ -430,29 +376,12 @@ class Dashboard(pn.viewable.Viewer):
             return
         self.tax_axis_rank.visible = False
 
-    def sort_rows(self, df):
-        """Sort rows by the y column (genome or sample), keeping ties in order."""
-        return df.sort(by=self.y_col, maintain_order=True, nulls_last=True)
-
     def download_heatmap(self, event=None, output_dir=None):
-        """
-        Save the heatmap to a file
-        """
+        """Save the heatmaps on screen as HTML."""
         output_dir = output_dir or self._output_dir or Path.cwd()
-        plots = [
+        path = heatmap_path(output_dir, self.y_col, self.color_col)
+        models = [
             Div(text=pane.object) if isinstance(pane, pn.pane.Markdown) else pane.object
             for pane in self.plot_view
         ]
-        output_path = (
-            output_dir
-            / f"heatmap_{self.y_col.replace('/', '-')}_{self.color_col.replace('/', '_')}.html"
-        )
-        output_path.write_text(
-            file_html(
-                row(*plots),
-                INLINE,
-                title="DRAM Product Visualization",
-                _always_new=True,
-            ),
-            encoding="utf-8",
-        )
+        save_html(models, path, self.title)

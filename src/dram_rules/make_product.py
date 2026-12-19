@@ -11,11 +11,9 @@ from pathlib import Path
 import panel as pn
 import polars as pl
 
-from dram_rules.apps.heatmap import Dashboard
-from dram_rules.definitions import (
-    DEFAULT_LABEL_COLUMN,
-    TIER_COLUMN,
-)
+from dram_rules.apps.heatmap import Dashboard, write_heatmaps
+from dram_rules.definitions import TIER_COLUMN
+from dram_rules.heatmaps import META_LABEL, META_VALUE
 from dram_rules.hits import Hits
 from dram_rules.processing.process_annotations import (
     build_tax_edge_df_pl,
@@ -41,9 +39,8 @@ def load_sheet(
     alias_col: str | None = None,
     group_col: str | None = None,
 ) -> CompiledRules:
-    """Compile a visualize or traits sheet. Its label column becomes `name`,
-    which the heatmaps read, and `long_name` falls back to the label. The
-    label, alias and Group columns are looked up unless given."""
+    """Compile a visualize or traits sheet; `long_name` falls back to its
+    label. The label, alias and Group columns are looked up unless given."""
     compiled = CompiledRules.from_rules(
         rules_path=path,
         label_col=label_col,
@@ -52,17 +49,11 @@ def load_sheet(
         common_rules_path=common_rules_tsv,
         function_files=function_files,
     )
-    label = compiled.label_col
-    # Downstream (heatmaps, tables) reads rule names from "name".
+    label = pl.col(compiled.label_col)
     df = compiled.df
-    if label != DEFAULT_LABEL_COLUMN:
-        df = df.drop(DEFAULT_LABEL_COLUMN, strict=False).rename(
-            {label: DEFAULT_LABEL_COLUMN}
-        )
     if "long_name" not in df.columns:
-        df = df.with_columns(long_name=pl.col(DEFAULT_LABEL_COLUMN))
-    df = df.with_columns(pl.col("long_name").fill_null(pl.col(DEFAULT_LABEL_COLUMN)))
-    return replace(compiled, df=df, label_col=DEFAULT_LABEL_COLUMN)
+        df = df.with_columns(long_name=label)
+    return replace(compiled, df=df.with_columns(pl.col("long_name").fill_null(label)))
 
 
 def visualize(
@@ -83,7 +74,10 @@ def visualize(
     if extra_cols:
         meta = (
             genes.unpivot(
-                index="genome", on=extra_cols, variable_name=DEFAULT_LABEL_COLUMN
+                index="genome",
+                on=extra_cols,
+                variable_name=META_LABEL,
+                value_name=META_VALUE,
             )
             .unique()
             .collect()
@@ -144,7 +138,8 @@ def save_visualized(
             (output_dir / "needed_features.txt").write_text(
                 "\n".join(compiled.needed_features_raw)
             )
-        write_heatmaps(Dashboard(**results[output_dir], output_dir=output_dir))
+        result = results[output_dir]
+        write_heatmaps(result["dfs"], result["meta"], output_dir, result["title"])
         logger.info(f"Visualized {rules_tsv} in {output_dir}")
 
 
@@ -208,18 +203,3 @@ def title(rules_tsv: Path) -> str:
         .removesuffix("_rule")
     ).upper()
     return f"DRAM {rule_type} VISUALIZATION"
-
-
-def write_heatmaps(dashboard: Dashboard) -> None:
-    """Save every heatmap the dashboard can show, as HTML."""
-    column_options = dashboard.column_options.options
-    current_y = dashboard.y_col
-    current_color_col = dashboard.color_col
-    for y_col, c_cols in column_options.items():
-        for c_col in c_cols:
-            if y_col == current_y and c_col == current_color_col:
-                continue
-            dashboard.y_col = y_col
-            dashboard.color_col = c_col
-            dashboard.update_plot()
-            dashboard.download_heatmap()
