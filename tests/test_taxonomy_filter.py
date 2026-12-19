@@ -14,6 +14,21 @@ from dram_rules.processing.process_annotations import (
     build_tax_edge_df_pl,
     build_tree_pl,
 )
+from dram_rules.rule_parser.rules import RuleResults
+
+
+def results(groups: dict[str, pl.DataFrame]) -> RuleResults:
+    """`groups` as `evaluate` would return them, naming the columns they have."""
+    values = {
+        g: "coverage_percentage" if "coverage_percentage" in df.columns else "present"
+        for g, df in groups.items()
+    }
+    columns = {c for df in groups.values() for c in df.columns}
+    abundance = next(
+        (c for c in ("sample_abundance", "mean_sample_abundance") if c in columns),
+        None,
+    )
+    return RuleResults(groups, values, abundance)
 
 
 def node_ids(nodes):
@@ -70,7 +85,7 @@ class TaxonomyFilterTests(unittest.TestCase):
 
     def dashboard(self, **kwargs):
         return Dashboard(
-            dfs=self.dfs,
+            dfs={level: results(groups) for level, groups in self.dfs.items()},
             taxanomy_tree_data=self.tree,
             output_dir=self.output_dir,
             **kwargs,
@@ -145,7 +160,7 @@ class TaxonomyFilterTests(unittest.TestCase):
             edges, id_cb=lambda source, child, parent_id: f"{parent_id};{child}"
         )
         dashboard = Dashboard(
-            dfs={"genome": {"All": frame}},
+            dfs={"genome": results({"All": frame})},
             taxanomy_tree_data=tree,
             output_dir=self.output_dir,
         )
@@ -173,7 +188,7 @@ class TaxonomyFilterTests(unittest.TestCase):
             edges, id_cb=lambda source, child, parent_id: f"{parent_id};{child}"
         )
         dashboard = Dashboard(
-            dfs={"genome": {"All": frame}},
+            dfs={"genome": results({"All": frame})},
             taxanomy_tree_data=tree,
             output_dir=self.output_dir,
         )
@@ -343,7 +358,7 @@ class TaxonomyFilterTests(unittest.TestCase):
     def test_without_taxonomy(self):
         frame = self.frame.drop("taxonomy")
         dashboard = Dashboard(
-            dfs={"genome": {"All": frame}}, output_dir=self.output_dir
+            dfs={"genome": results({"All": frame})}, output_dir=self.output_dir
         )
         self.assertIsNone(dashboard.taxonomy_filter)
         self.assertEqual(self.plotted_genomes(dashboard)[0], ["g1", "g2", "g3", "g4"])

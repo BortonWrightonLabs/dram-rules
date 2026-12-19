@@ -21,6 +21,7 @@ from dram_rules.rule_parser.rules import (
     ID_PARSERS,
     CompiledRules,
     EvaluationLevel,
+    RuleResults,
     evaluate,
     prepare_present_map_df,
 )
@@ -135,7 +136,7 @@ class Hits:
         compiled: CompiledRules,
         level: EvaluationLevel,
         additional_cols: list[str] | None = None,
-    ) -> dict[str, pl.DataFrame]:
+    ) -> RuleResults:
         """`rules.evaluate` at `level`, with abundance when a mapping file was
         given: Gene Abundance sums at the gene level, Sample Abundance at the
         genome and sample levels. The sample level needs a mapping file."""

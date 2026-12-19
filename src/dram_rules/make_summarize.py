@@ -301,10 +301,10 @@ def summarize_sheet(
         return None
     rules = pl.concat(dfs.values())
     counts = rules.select(label, pl.col("gene_count").struct.unnest())
-    if "abundance" in rules.columns:
+    if dfs.abundance:
         columns = {f"{abundance}_abundance_{s}": s for s in hits.samples}
         sums = [
-            pl.col("abundance").struct.field(s).alias(c) for c, s in columns.items()
+            pl.col(dfs.abundance).struct.field(s).alias(c) for c, s in columns.items()
         ]
         if abundance == "mean":
             genes = pl.lit(rules["gene_count"].struct.unnest().sum_horizontal())

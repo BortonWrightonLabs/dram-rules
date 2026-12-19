@@ -16,7 +16,7 @@ from bokeh.transform import factor_cmap, linear_cmap, log_cmap
 from panel_material_ui import Tree
 
 from dram_rules.definitions import TAXONOMY_RANKS_REGEX, TIER_COLUMN
-from dram_rules.rule_parser.rules import get_val_cols
+from dram_rules.rule_parser.rules import RuleResults
 
 pn.extension("tabulator", "katex", template="bootstrap")
 
@@ -160,7 +160,8 @@ class Dashboard(pn.viewable.Viewer):
 
     def __init__(
         self,
-        dfs: dict[str, dict[str, pl.DataFrame]],
+        dfs: dict[str, RuleResults],
+        meta: pl.DataFrame | None = None,
         taxanomy_tree_data: list[dict] | None = None,
         selected_tax_tree: list[str] | None = None,
         output_dir: str | Path | None = None,
@@ -168,6 +169,8 @@ class Dashboard(pn.viewable.Viewer):
     ):
         super().__init__()
         self.dfs = dfs
+        # Completeness and Contamination per genome, drawn before the Groups.
+        self.meta = meta
         self.title = title
         self.taxonomy_tree_data = taxanomy_tree_data
         self._output_dir = Path(output_dir) if output_dir else None
@@ -224,13 +227,10 @@ class Dashboard(pn.viewable.Viewer):
                 ]
             )
 
-        column_options = {k: ["presence/coverage"] for k in self.dfs}
-        abundance_cols = ["sample_abundance", "mean_sample_abundance"]
-        for k, dfs_dict in self.dfs.items():
-            for col in abundance_cols:
-                if any(col in df.columns for df in dfs_dict.values()):
-                    column_options[k].append(col)
-                    break
+        column_options = {
+            k: ["presence/coverage", *([r.abundance] if r.abundance else [])]
+            for k, r in self.dfs.items()
+        }
 
         self.column_options = pn.widgets.NestedSelect(
             label="Y and C columns",
@@ -265,7 +265,7 @@ class Dashboard(pn.viewable.Viewer):
                             f"{group} df",
                             pn.widgets.Tabulator(df.to_pandas(), page_size=50),
                         )
-                        for group, df in self.dfs[self.y_col].items()
+                        for group, df, _ in self._frames(self.y_col)
                     ],
                 )
             ],
@@ -277,6 +277,15 @@ class Dashboard(pn.viewable.Viewer):
                 *additional_sidebar,
             ],
         )
+
+    def _frames(self, level: str) -> list[tuple[str, pl.DataFrame, str]]:
+        """(title, frame, value column) per Group at `level`, after the genomes'
+        Completeness and Contamination at the genome level."""
+        results = self.dfs[level]
+        frames = [(g, df, results.value_cols[g]) for g, df in results.items()]
+        if level == "genome" and self.meta is not None:
+            frames.insert(0, ("Meta", self.meta, "value"))
+        return frames
 
     @property
     def y_col(self):
@@ -301,9 +310,9 @@ class Dashboard(pn.viewable.Viewer):
         charts = []
         y_mode = self.y_col
         c_mode = self.color_col
-        for group, df in self.dfs[y_mode].items():
+        for group, df, value_col in self._frames(y_mode):
             if "presence/coverage" not in c_mode and c_mode not in df.columns:
-                continue  # the Meta Group has no abundances
+                continue  # Completeness and Contamination have no abundances
             df = self.filter_by_taxonomy(df)
             if df.is_empty():
                 continue
@@ -322,7 +331,7 @@ class Dashboard(pn.viewable.Viewer):
             if charts:
                 kw["y_axis_location"] = None
             if "presence/coverage" in c_mode:
-                c_col = get_val_cols(df)
+                c_col = value_col
                 if c_col == "coverage_percentage" and self.min_coverage > 0:
                     df = df.with_columns(
                         pl.when(pl.col(c_col) < self.min_coverage)

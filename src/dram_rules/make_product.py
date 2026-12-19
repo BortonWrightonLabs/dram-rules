@@ -22,10 +22,7 @@ from dram_rules.processing.process_annotations import (
     build_taxonomy_df_pl,
     build_tree_pl,
 )
-from dram_rules.rule_parser.rules import (
-    CompiledRules,
-    get_val_cols,
-)
+from dram_rules.rule_parser.rules import CompiledRules, RuleResults
 
 logger = logging.getLogger(__name__)
 
@@ -73,8 +70,9 @@ def visualize(
 ) -> dict[Path, dict]:
     """Evaluate each sheet, `{output folder: (sheet path, compiled sheet)}`,
     for its heatmaps and tables, at the sample level too when `hits` has a
-    mapping file. The taxonomy is loaded once and shared. Returns each
-    folder's `Dashboard` arguments; nothing is written."""
+    mapping file. The taxonomy and the genomes' Completeness and Contamination
+    (`meta`) are loaded once and shared. Returns each folder's `Dashboard`
+    arguments; nothing is written."""
     s = time.time()
     genes = hits.genes
     anno_columns = genes.collect_schema().names()
@@ -99,6 +97,8 @@ def visualize(
             tax_edge_df,
             id_cb=lambda source, child, parent_id: f"{parent_id};{child}",
         )
+        if meta is not None:
+            meta = tax_df.join(meta, on="genome", how="left")
     logger.info(
         f"Loaded the shared data for {len(sheets)} sheets in {time.time() - s:.1f} s"
     )
@@ -110,17 +110,18 @@ def visualize(
             dfs["sample"] = hits.evaluate(
                 compiled, "sample", additional_cols=[TIER_COLUMN]
             )
-        dfs["genome"] = hits.evaluate(
+        genome = hits.evaluate(
             compiled, "genome", additional_cols=["long_name", TIER_COLUMN]
         )
-        if meta is not None:
-            # The metadata frame goes first.
-            dfs["genome"] = {"Meta": meta, **dfs["genome"]}
         if tax_df is not None:
-            for key, df in dfs["genome"].items():
-                dfs["genome"][key] = tax_df.join(df, on="genome", how="left")
+            joined = {
+                k: tax_df.join(df, on="genome", how="left") for k, df in genome.items()
+            }
+            genome = replace(genome, groups=joined)
+        dfs["genome"] = genome
         results[output_dir] = {
             "dfs": dfs,
+            "meta": meta,
             "taxanomy_tree_data": tax_tree_data,
             "title": title(rules_tsv),
         }
@@ -134,7 +135,7 @@ def save_visualized(
 ) -> None:
     """Write each sheet's tables and heatmaps (and Gene IDs) to its folder."""
     for output_dir, (rules_tsv, compiled) in sheets.items():
-        if all(group == "Meta" for group in results[output_dir]["dfs"]["genome"]):
+        if not results[output_dir]["dfs"]["genome"]:
             logger.warning(f"{rules_tsv}: include_when left out every rule; skipped")
             continue
         output_dir.mkdir(parents=True, exist_ok=True)
@@ -155,26 +156,22 @@ def serve(results: dict[Path, dict], port: int, save: bool) -> None:
     pn.serve(lambda: Dashboard(**args, output_dir=output_dir), port=port)
 
 
-def write_tables(dfs: dict[str, dict[str, pl.DataFrame]], output_dir: Path) -> None:
+def write_tables(dfs: dict[str, RuleResults], output_dir: Path) -> None:
     """The vertical and wide tables, per Evaluation Level."""
-    for df_type, dfs_dict in dfs.items():
+    for df_type, results in dfs.items():
         y_col = df_type  # the table's row id column: "genome" or "sample"
-        df = pl.concat(
-            [d for key, d in dfs_dict.items() if key != "Meta"],
-            how="diagonal_relaxed",
-        )
-
-        val_cols = get_val_cols(df, allow_multiple=True)
+        df = pl.concat(results.values(), how="diagonal_relaxed")
+        val_cols = list(dict.fromkeys(results.value_cols.values()))
         df.select([y_col, pl.all().exclude(y_col)]).write_csv(
             output_dir / f"df_vertical_{df_type}.tsv", separator="\t"
         )
         # Abundances are part of the row key, so float noise in their last bits
         # (from summing in a different order) would split a rule's row.
-        wide = df.with_columns(
-            pl.col(c).round_sig_figs(ABUNDANCE_SIG_FIGS)
-            for c in ("mean_sample_abundance", "sample_abundance")
-            if c in df.columns
-        )
+        wide = df
+        if results.abundance:
+            wide = df.with_columns(
+                pl.col(results.abundance).round_sig_figs(ABUNDANCE_SIG_FIGS)
+            )
         wide.pivot(
             on=[y_col],
             values=val_cols,

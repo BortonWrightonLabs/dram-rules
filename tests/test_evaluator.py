@@ -12,7 +12,6 @@ from dram_rules.rule_parser.rules import (
     CompiledRules,
     Evaluator,
     RuleError,
-    get_val_cols,
 )
 from dram_rules.rules_api import FunctionRegistry, RuleFunctionError, default_functions
 
@@ -745,11 +744,6 @@ def test_probable_iron_reduction_reads_either_description_column(
 # --- misc ---------------------------------------------------------------------------
 
 
-def test_get_val_cols_raises_when_no_value_column():
-    with pytest.raises(RuleError):
-        get_val_cols(pl.DataFrame({"genome": ["g1"]}))
-
-
 def test_evaluator_is_garbage_collected():
     ev = Evaluator(
         samples=SAMPLES,
@@ -903,11 +897,16 @@ def test_reads_rows_when_any_rule_calls_a_row_reading_function(rule, reads):
     assert compile_rule(rule).reads_rows is reads
 
 
-def test_one_value_column_is_expected_unless_several_are_allowed():
-    df = pl.DataFrame({"present": [True], "coverage_percentage": [50.0]})
-    assert set(rules.get_val_cols(df, allow_multiple=True)) == set(df.columns)
-    with pytest.raises(RuleError, match="same rule_options coverage"):
-        rules.get_val_cols(df)
+def test_results_name_their_value_columns():
+    sheet = _sheet(
+        "name\tgroup\trule\trule_options\n"
+        'A\tG1\tK1, K2\t{"coverage":"steps"}\n'
+        "B\tG2\tK1\t\n"
+    )
+    out = _evaluate(sheet)
+    assert out.value_cols == {"G1": "coverage_percentage", "G2": "present"}
+    assert all(out.value_cols[g] in df.columns for g, df in out.items())
+    assert out.abundance is None
 
 
 def test_reads_rows_through_an_alias():
