@@ -7,18 +7,14 @@ from dataclasses import dataclass
 
 import polars as pl
 
-from dram_rules.definitions import (
-    DEFAULT_LABEL_COLUMN,
-    TAXONOMY_RANKS_REGEX,
-    TIER_COLUMN,
-)
+from dram_rules.definitions import TAXONOMY_RANKS_REGEX, TIER_COLUMN
 from dram_rules.rule_parser.rules import RuleResults
 
 # The colour option drawing each Group's Presence or Coverage.
 PRESENCE = "presence/coverage"
 # Completeness and Contamination's title, label and value columns.
 META_TITLE = "Meta"
-META_LABEL = DEFAULT_LABEL_COLUMN
+META_LABEL = "name"
 META_VALUE = "value"
 
 

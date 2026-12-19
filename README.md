@@ -175,7 +175,7 @@ The DRAM Visualization Library uses a rules file to generate the figures. This r
 |---|---|---|---|---|---|---|
 | Name to appear for x column of heatmap | Optional name to add to heatmap hover | Optional rule alias to allow aliasing one rule line to another to break it up | The actual rule | Optional JSON settings for the rule (see below) | The Group: one heatmap per Group, shown next to each other | Optional Rule Tier: how much the rule itself is trusted, one uppercase letter with `A` most trusted (see below) |
 
-The label column is the first of `name`, `label` and `gene_id` in the sheet, the alias column the first of `alias`, `aliases` and `parent`, and the Group column the first of `group`, `topic_ecosystem` and `module`. A row with no `rule` is its own rule: its label is the Gene ID to look for.
+The label column is the first of `name`, `label` and `gene_id` in the sheet, the alias column the first of `alias`, `aliases` and `parent`, and the Group column the first of `group`, `topic_ecosystem` and `module`. A row with no `rule` is its own rule: its label is the Gene ID to look for. The tables and heatmaps keep the label column's name, so a sheet labelled by `gene_id` has a `gene_id` column.
 
 Example of a rules file (excerpt from `src/dram_rules/data/rules.tsv`):
 
