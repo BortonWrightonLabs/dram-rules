@@ -1528,7 +1528,8 @@ class Evaluator:
 
     def _group_genes(self, group: GeneGroup) -> pl.DataFrame:
         """The genes satisfying `group`: one row per gene, with the sample
-        column and `_hits`, the group's Gene IDs it carries (uppercase)."""
+        column and `_hits`, the group's Gene IDs that made it hold for the
+        gene (uppercase): not those under `not(...)`, nor a false `|` part's."""
         if self.hits is None:
             raise RuleError(f"{group} tests genes, but no Hits were given")
         key = list(dict.fromkeys([self.sample_col, "genome", "query_id"]))
@@ -1547,12 +1548,36 @@ class Evaluator:
             genes = rows.join(genes, on=key, how=how).with_columns(
                 pl.col("_hits").fill_null([])
             )
+        held = [
+            pl.when(where).then(pl.lit(gene_id))
+            for gene_id, where in self._held_by(group.part, pl.lit(True))
+        ]
         return (
             genes.filter(self.gene_filter(group.part))
+            .with_columns(
+                _hits=pl.concat_list(held) if held else pl.lit([], pl.List(pl.String))
+            )
             .group_by(key)
-            .agg(pl.col("_hits").first())
+            .agg(pl.col("_hits").explode().drop_nulls().unique().sort())
             .collect()
         )
+
+    def _held_by(self, expr: Expr, where: pl.Expr) -> list[tuple[str, pl.Expr]]:
+        """(Gene ID, rows where it helps `expr` hold) of a gene group's inside,
+        on rows where `expr` holds (`where`). `not(...)` and row filters
+        hold by no Gene ID; a `|` part only where it holds itself."""
+        match expr:
+            case Name():
+                return [(str(expr).upper(), where)]
+            case Or(parts=parts):
+                return [
+                    held
+                    for p in parts
+                    for held in self._held_by(p, where & self.gene_filter(p))
+                ]
+            case And(parts=parts):
+                return [held for p in parts for held in self._held_by(p, where)]
+        return []
 
     def gene_filter(self, expr: Expr) -> pl.Expr:
         """The Polars expression of the inside of a gene group, on rows with

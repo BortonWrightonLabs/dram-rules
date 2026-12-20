@@ -329,6 +329,17 @@ def test_gene_ids_present_names_the_genes_a_group_matched(tmp_path):
     ]
 
 
+def test_gene_ids_present_names_only_ids_that_made_a_group_hold(tmp_path):
+    compiled = sheet("{K1 | not(K2)}")
+    hits = load(tmp_path, compiled, annotations=GENES)
+    genome = pl.concat(hits.evaluate(compiled, "genome").values())
+    # bin2_1 carries K2 too, but K2 only appears negated.
+    assert genome.select("genome", "gene_ids_present").rows() == [
+        ("bin1", "K1"),
+        ("bin2", "K1"),
+    ]
+
+
 def test_at_least_counts_the_genes_satisfying_a_group(tmp_path):
     annotations = GENES + "bin1_3\tbin1\tK1\t\tEC:1.2.3.4\tother\n"
     compiled = sheet(
