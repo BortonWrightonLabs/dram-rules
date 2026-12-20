@@ -162,7 +162,7 @@ def derive_sheet(
     using it, and its family must have a description; any other Gene ID is
     looked up whole. Rows are ordered by module, then Group, each in sheet
     order, then by where the Gene ID first appears; a Gene ID with several
-    sits under its first."""
+    sits under its first. A `column@id` Gene ID is described as `id`."""
     label, group = compiled.label_col, compiled.group_col
     sheet = compiled.df.drop_nulls(label)
     places = {
@@ -171,7 +171,7 @@ def derive_sheet(
     }
     uses = {}  # uppercase Gene ID: [(as written, rule, module, group)]
     for rule, expr in compiled.rules.items():
-        names = (n.value for n in walk(expr) if isinstance(n, Name))
+        names = (str(n) for n in walk(expr) if isinstance(n, Name))
         for gene_id in dict.fromkeys(names):
             uses.setdefault(gene_id.upper(), []).append((gene_id, rule, *places[rule]))
     modules = {m: i for i, m in enumerate(dict.fromkeys(m for m, _ in places.values()))}
@@ -183,8 +183,9 @@ def derive_sheet(
     rows, missing = [], []
     for found in ordered:
         gene_id = found[0][0]
-        if ";" in gene_id:
-            family = gene_id.split(";")[0]
+        unscoped = gene_id.rpartition("@")[2]  # `column@id` is described as `id`
+        if ";" in unscoped:
+            family = unscoped.split(";")[0]
             if family.upper() not in descriptions:
                 missing.append(f"family {family}")
             description = _join(
@@ -192,7 +193,7 @@ def derive_sheet(
                 for _, r, m, g in found
             )
         else:
-            description = descriptions.get(gene_id.upper())
+            description = descriptions.get(unscoped.upper())
             if description is None:
                 missing.append(gene_id)
         rows.append(

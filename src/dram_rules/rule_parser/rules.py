@@ -269,7 +269,8 @@ def _bracketed(part: Expr) -> str:
 
 @dataclass(frozen=True)
 class Name(Expr):
-    """A gene ID. As a function argument it can also be a bare word, such as a
+    """A gene ID; `qualifier@value` counts only hits in annotation column
+    `qualifier`. As a function argument it can also be a bare word, such as a
     column name, a number or a choice like COUNTS, depending on the parameter."""
 
     value: str
@@ -830,10 +831,10 @@ class RuleCompiler:
 
 
 def gene_ids(expr: Expr) -> set[str]:
-    """The gene IDs a compiled rule looks up. Compiling turns literal
-    arguments (column names, numbers, ...) into values, so every `Name` left
-    is a gene ID."""
-    return {node.value for node in walk(expr) if isinstance(node, Name)}
+    """The gene IDs a compiled rule looks up, `column@id` when scoped to a
+    column. Compiling turns literal arguments (column names, numbers, ...) into
+    values, so every `Name` left is a gene ID."""
+    return {str(node) for node in walk(expr) if isinstance(node, Name)}
 
 
 def _scan_rules_tsv(path: str | Path) -> pl.LazyFrame:
@@ -1172,7 +1173,9 @@ def prepare_present_map_df(
 ):
     """Long table of (index cols, hit, additional cols): one row per gene and
     rule identifier it was annotated with, keeping only identifiers in
-    `needed_features`.
+    `needed_features`. A `column@id` there keeps only `id`'s hits in that
+    column (or computed column), matched to `column` regardless of case, as
+    `needed_features` are uppercase.
 
     Each annotation column becomes its own lazy branch (split into ids, then
     exploded), so columns are processed in parallel and never multiply each
@@ -1196,35 +1199,50 @@ def prepare_present_map_df(
 
     lf = df.lazy()
 
-    def hits_from(*cols: str) -> pl.LazyFrame:
-        """Explode each column's ids; with several columns, pair every id of one with every id of the next."""
+    def hits_from(name: str, *cols: str) -> pl.LazyFrame:
+        """Explode each column's ids; with several columns, pair every id of one
+        with every id of the next. `_column` is `name`, uppercase."""
         out = lf.select(*keep_cols, *(parse_ids(col).alias(col) for col in cols))
         for col in cols:
             out = out.explode(col, empty_as_null=True)
         if len(cols) == 1:
-            return out.rename({cols[0]: hit_col})
-        return out.select(*keep_cols, pl.concat_str(cols, separator=";").alias(hit_col))
+            out = out.rename({cols[0]: hit_col})
+        else:
+            hit = pl.concat_str(cols, separator=";").alias(hit_col)
+            out = out.select(*keep_cols, hit)
+        return out.with_columns(_column=pl.lit(name.upper()))
 
-    branches = [hits_from(col) for col in hit_cols]
-    branches += [
-        hits_from(*sources)
-        for sources in COMPUTED_COLUMNS.values()
+    sources_by_column = {col: (col,) for col in hit_cols} | {
+        name: sources
+        for name, sources in COMPUTED_COLUMNS.items()
         if all(col in hit_cols for col in sources)
-    ]
+    }
+    branches = [hits_from(name, *cols) for name, cols in sources_by_column.items()]
 
-    # Rule identifiers, keyed the same way as annotation identifiers below.
+    # Rule identifiers, keyed the same way as annotation identifiers below;
+    # `_scope` is the column of a `column@id`, null for one found in any column.
+    features = sorted(needed_features)
+    parts = [f.rpartition("@") for f in features]
     needed = pl.LazyFrame(
-        {hit_col: sorted(needed_features)}, schema={hit_col: pl.String}
-    ).with_columns(_match_id=_match_key(pl.col(hit_col)))
+        {
+            hit_col: features,
+            "_scope": [column or None for column, _, _ in parts],
+            "_match_id": [value for _, _, value in parts],
+        },
+        schema={hit_col: pl.String, "_scope": pl.String, "_match_id": pl.String},
+    ).with_columns(_match_id=_match_key(pl.col("_match_id")))
 
     return (
         pl.concat(branches, how="vertical_relaxed")
         .drop_nulls()
         .with_columns(_match_id=_match_key(pl.col(hit_col)))
         .drop(hit_col)
-        # Keep only identifiers the rules ask for. The join restores `hit` using
-        # the rule's spelling, including any EC: prefix.
+        # Keep only identifiers the rules ask for, from the column a `column@id`
+        # names. The join restores `hit` using the rule's spelling, including any
+        # EC: prefix. One join, then a filter: joining these hits a second time
+        # (scoped and unscoped apart) held them all in memory, 10x the peak.
         .join(needed, on="_match_id", how="inner")
+        .filter(pl.col("_scope").is_null() | (pl.col("_scope") == pl.col("_column")))
         .select(*index_cols, hit_col, *additional_cols)
         # Multiple columns can match the same rule identifier; count each gene once.
         .unique()
@@ -1293,8 +1311,8 @@ class Evaluator:
     def _evaluate(self, expr: Expr) -> np.ndarray:
         """Per-sample value of a compiled rule: hit counts or True/False."""
         match expr:
-            case Name(value=value):
-                return self.present_map.get(value.upper(), self._no_hits)
+            case Name():
+                return self.present_map.get(str(expr).upper(), self._no_hits)
             case Not(part=part):
                 return np.logical_not(self.evaluate(part))
             case Combination(parts=parts):
@@ -1497,18 +1515,26 @@ def _call_columns(call: BoundCall) -> set[str]:
     return named
 
 
+def _node_columns(node: Expr) -> set[str]:
+    """The annotation columns `node` itself reads."""
+    if isinstance(node, BoundCall):
+        return _call_columns(node)
+    if isinstance(node, Name) and node.qualifier:
+        return set(COMPUTED_COLUMNS.get(node.qualifier, (node.qualifier,)))
+    return set()
+
+
 def prune(expr: Expr, columns: set[str]) -> tuple[Expr | None, set[str]]:
     """`expr` for annotations with `columns`, without the `a | b` parts that
     need a column it lacks; or None and the missing columns, when `expr` itself
     needs one. Everything else needs all its parts, and a function call every
     column anywhere in its arguments: dropping a gene list member would change
     what `percent` is a percentage of."""
-    if isinstance(expr, BoundCall):
+    if isinstance(expr, (BoundCall, Name)):
         missing = {
             column
             for node in walk(expr)
-            if isinstance(node, BoundCall)
-            for column in _call_columns(node)
+            for column in _node_columns(node)
             if column not in columns
         }
         return (None, missing) if missing else (expr, set())
@@ -1706,8 +1732,8 @@ def _any_gene_id(expr: Expr) -> set[str] | None:
     """The uppercase Gene IDs of a rule that holds for a gene carrying any of
     them (one Gene ID, or Gene IDs joined by `|`); None for any other rule."""
     match expr:
-        case Name(value=value):
-            return {value.upper()}
+        case Name():
+            return {str(expr).upper()}
         case Or(parts=parts):
             ids = [_any_gene_id(p) for p in parts]
             return None if any(i is None for i in ids) else set().union(*ids)

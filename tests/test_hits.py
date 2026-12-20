@@ -22,6 +22,14 @@ bin1\tbin1_contig1\tAla (AGC)
 bin3\tbin3_contig1\tVal (GAC)
 """
 
+# bin1's MtrA is a KEGG hit, bin2's a FeGenie one; mydb_id is a custom database.
+SCOPED = """\
+query_id\tinput_fasta\tkegg_id\tfegenie_id\tmydb_id\tdbcan_id\tdbcan_sub_ec
+bin1_1\tbin1\tMtrA\t\tK1\t\t
+bin2_1\tbin2\t\tMtrA\t\tGH5\t3.2.1.4
+bin2_2\tbin2\tK1\t\t\t\t
+"""
+
 
 def sheet(*rules: str) -> CompiledRules:
     return CompiledRules.from_rules(
@@ -118,3 +126,48 @@ def test_a_named_genome_column_is_used_and_never_falls_back(tmp_path):
     assert hits.genomes == ["80", "90"]
     with pytest.raises(ValueError, match="the annotations have no contig column"):
         Hits.load(annotations, [sheet("K00399")], fasta_column="contig")
+
+
+@pytest.mark.parametrize(
+    ("rule", "expected"),
+    [
+        ("MtrA", {"bin1": True, "bin2": True}),
+        ("fegenie_id@MtrA", {"bin1": False, "bin2": True}),
+        ("kegg_id@mtra", {"bin1": True, "bin2": False}),
+        ("mydb_id@K1", {"bin1": True, "bin2": False}),
+        ("dbcan_id_ec@GH5;3.2.1.4", {"bin1": False, "bin2": True}),
+        ("fegenie_id@MtrA & kegg_id@K1", {"bin1": False, "bin2": True}),
+        # A part scoped to a missing column is dropped from `|`.
+        ("kegg_id@MtrA | sulfur_id@MtrA", {"bin1": True, "bin2": False}),
+    ],
+)
+def test_a_column_qualifier_scopes_the_gene_id(tmp_path, rule, expected):
+    compiled = sheet(rule)
+    hits = load(tmp_path, compiled, annotations=SCOPED)
+    assert present(hits.evaluate(compiled, "genome"), "genome") == expected
+
+
+def test_scoped_hits_are_named_and_counted_per_gene(tmp_path):
+    compiled = sheet("fegenie_id@MtrA", "MtrA")
+    hits = load(tmp_path, compiled, annotations=SCOPED)
+    genome = pl.concat(hits.evaluate(compiled, "genome").values())
+    assert genome.filter(present=True).select(
+        "name", "genome", "gene_ids_present"
+    ).rows() == [
+        ("r0", "bin2", "FEGENIE_ID@MTRA"),
+        ("r1", "bin1", "MTRA"),
+        ("r1", "bin2", "MTRA"),
+    ]
+    genes = pl.concat(hits.evaluate(compiled, "gene").values())
+    assert genes["gene_count"].struct.unnest().rows() == [(0, 1), (1, 1)]
+
+
+def test_a_qualifier_naming_a_missing_column_omits_the_rule(tmp_path, caplog):
+    compiled = sheet(
+        "sulfur_id@MtrA", "at_least(1, [K00399, sulfur_id@MtrA])", "K00399"
+    )
+    hits = load(tmp_path, compiled)
+    assert list(
+        pl.concat(hits.evaluate(compiled, "genome").values())["name"].unique()
+    ) == ["r2"]
+    assert "Omitted 2 rules, the annotations lack sulfur_id: r0, r1" in caplog.text

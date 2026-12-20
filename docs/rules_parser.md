@@ -260,15 +260,26 @@ inside an alias says which alias (and which aliases around it) it is in; see
 
 ### Qualified Identifiers
 
-The grammar accepts `qualifier@identifier` for source- or namespace-qualified
-feature names used by maintained rule sheets. Currently this is a convenience
-feature that makes it clearer which database an identifier comes from; it does
-not change rule evaluation:
+`column@identifier` counts only the hits found in one annotation column,
+instead of in every column:
 
 ```text
-Fe@MtrA
-Fe@MtrB_TIGR03509
+fegenie_id@MtrA
+kegg_id@K00370 | mydb_id@K00370
+amg_genes@K00370
+dbcan_id_ec@GH5;3.2.1.4
 ```
+
+`fegenie_id@MtrA` holds for a gene with MtrA among its FeGenie hits, not for one
+with MtrA only in another column. The column is any column of the annotations,
+written as it is there; a custom database's `<label>_id` column works the same.
+A computed column (`dbcan_id_ec`, joining `dbcan_id` with `dbcan_sub_ec`) is
+named by its own name. In `gene_ids_present`, a scoped hit is named as written,
+uppercase: `FEGENIE_ID@MTRA`.
+
+A rule naming a column the annotations lack is left out, with a warning naming
+the column, as for a function reading a missing column. Inside `a | b`, only
+that part is left out.
 
 The position of `@` is significant: `Fe@MtrA` is a qualified gene identifier,
 while `@MtrA` is an alias reference.
