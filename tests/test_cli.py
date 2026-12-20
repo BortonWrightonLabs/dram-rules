@@ -766,3 +766,16 @@ def test_a_missing_fasta_column_names_the_flag(tmp_path):
         "Invalid value for '--fasta_column': the annotations have no contig column"
         in result.output
     )
+
+
+@pytest.mark.parametrize("value", ["amg_id", "=;", "amg_id="])
+def test_a_split_column_needs_column_and_separator(tmp_path, value):
+    result = invoke(tmp_path, "--ecos", "none", "--split_column", value)
+    assert result.exit_code == 2
+    assert "is not COLUMN=SEPARATOR" in result.output
+
+
+def test_a_split_column_the_annotations_lack_stops_the_run(tmp_path):
+    result = invoke(tmp_path, "--ecos", "none", "--split_column", "amg_id=;")
+    assert result.exit_code == 2
+    assert "the annotations have no amg_id column to split" in result.output

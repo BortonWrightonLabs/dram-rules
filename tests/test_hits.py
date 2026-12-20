@@ -162,6 +162,38 @@ def test_scoped_hits_are_named_and_counted_per_gene(tmp_path):
     assert genes["gene_count"].struct.unnest().rows() == [(0, 1), (1, 1)]
 
 
+# amg_id holds several ids per gene; with no separator it is one whole id.
+SPLIT = """\
+query_id\tinput_fasta\tamg_id
+bin1_1\tbin1\tK00370;1.7.99.4
+bin2_1\tbin2\tK00371
+"""
+
+
+@pytest.mark.parametrize(
+    ("split_columns", "expected"),
+    [
+        ({"amg_id": ";"}, {"bin1": True, "bin2": True}),
+        (None, {"bin1": False, "bin2": True}),
+    ],
+)
+def test_a_split_column_holds_several_gene_ids(tmp_path, split_columns, expected):
+    compiled = sheet("amg_id@[1.7.99.4 | K00371]")
+    hits = Hits.load(
+        write(tmp_path, "anno.tsv", SPLIT), [compiled], split_columns=split_columns
+    )
+    assert present(hits.evaluate(compiled, "genome"), "genome") == expected
+
+
+def test_splitting_a_missing_column_is_an_error(tmp_path):
+    with pytest.raises(ValueError, match="no amg_id column to split"):
+        Hits.load(
+            write(tmp_path, "anno.tsv", ANNOTATIONS),
+            [sheet("K00399")],
+            split_columns={"amg_id": ";"},
+        )
+
+
 def test_a_qualifier_naming_a_missing_column_omits_the_rule(tmp_path, caplog):
     compiled = sheet(
         "sulfur_id@MtrA", "at_least(1, [K00399, sulfur_id@MtrA])", "K00399"

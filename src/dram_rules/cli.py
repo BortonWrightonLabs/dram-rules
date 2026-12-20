@@ -50,6 +50,17 @@ def split_commas(ctx, param, value: str | None) -> list[Path]:
     return [Path(p) for p in value.split(",") if p] if value else []
 
 
+def column_separators(ctx, param, values: tuple[str, ...]) -> dict[str, str]:
+    """Click callback: COLUMN=SEPARATOR pairs as {column: separator}."""
+    pairs = {}
+    for value in values:
+        column, _, sep = value.partition("=")
+        if not column or not sep:
+            raise click.BadParameter(f"{value!r} is not COLUMN=SEPARATOR")
+        pairs[column] = sep
+    return pairs
+
+
 def split_choices(*choices: str, every: Iterable[str]):
     """Click callback: a comma-separated list of `choices`, where "all" is
     each of `every` and "" or "none" is an empty list, repeats removed; or None
@@ -116,6 +127,16 @@ def compile_sheets(
     "--fasta_column",
     "-f",
     help=f"Annotations column the tables report per, such as genome names; if not given, the first of {[DEFAULT_FASTA_COLUMN, *BACKUP_FASTA_COLUMNS]} the annotations have",
+)
+@click.option(
+    "--split_column",
+    "split_columns",
+    multiple=True,
+    callback=column_separators,
+    metavar="COLUMN=SEPARATOR",
+    help="An annotations column whose cells hold several Gene IDs, and the "
+    "separator between them, such as amg_id=';'; repeat for more columns. "
+    "Other columns are read as dram-rules knows them, or else one id per cell",
 )
 @click.option(
     "--output_dir",
@@ -245,6 +266,7 @@ def compile_sheets(
 def main(
     annotations,
     fasta_column,
+    split_columns,
     output_dir,
     common_rules_tsv,
     function_files,
@@ -395,6 +417,7 @@ def main(
             annotations,
             every_sheet,
             fasta_column=fasta_column,
+            split_columns=split_columns,
             trna=trna_path,
             mapping=mapping,
         )
