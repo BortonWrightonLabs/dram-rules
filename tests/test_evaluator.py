@@ -298,6 +298,8 @@ def test_group_mixing_coverage_settings_is_an_error():
         ("rank@K1", "rank@K1 can never match: rank never holds Gene IDs"),
         ("at_least(1, [K1, genome@K1])", "genome never holds Gene IDs"),
         ("query_id@K1 | K2", "query_id never holds Gene IDs"),
+        ("kegg_id+rank@K1", "rank never holds Gene IDs"),
+        ("genome@[K1 & K2]", "genome@[K1 & K2] can never match"),
     ],
 )
 def test_rule_errors_name_the_problem(rule, message):
@@ -918,3 +920,19 @@ def test_reads_rows_through_an_alias():
         ["r", None], [None, "Rows"], ["K1 & @Rows", "count_rows(>=, 1)"]
     )
     assert sheet.reads_rows
+
+
+def test_scoping_reaches_gene_ids_in_variadic_arguments(tmp_path):
+    path = write_functions(
+        tmp_path,
+        """
+        import numpy as np
+        from dram_rules.rules_api import PerSample, rule_function
+
+        @rule_function
+        def either(*parts: PerSample) -> PerSample:
+            return np.any(parts, axis=0)
+        """,
+    )
+    rule = compile_rule("a+b@[either(K1, kegg_id@K2)]", function_files=[path])
+    assert rule.features_by_rules["r"] == {"a+b@K1", "kegg_id@K2"}

@@ -6,7 +6,7 @@ import polars as pl
 import pytest
 
 from dram_rules.hits import Hits
-from dram_rules.rule_parser.rules import CompiledRules
+from dram_rules.rule_parser.rules import CompiledRules, RuleError
 
 ANNOTATIONS = """\
 query_id\tinput_fasta\tkegg_id\tCompleteness
@@ -171,3 +171,72 @@ def test_a_qualifier_naming_a_missing_column_omits_the_rule(tmp_path, caplog):
         pl.concat(hits.evaluate(compiled, "genome").values())["name"].unique()
     ) == ["r2"]
     assert "Omitted 2 rules, the annotations lack sulfur_id: r0, r1" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "rule, expected",
+    [
+        ("fegenie_id@[MtrA]", {"bin1": False, "bin2": True}),
+        ("kegg_id+mydb_id@[MtrA & K1]", {"bin1": True, "bin2": False}),
+        ("kegg_id+fegenie_id@MtrA", {"bin1": True, "bin2": True}),
+        ("fegenie_id@[at_least(1, [MtrA, K9])]", {"bin1": False, "bin2": True}),
+        # Only the group is scoped: K1 outside it is found in any column.
+        ("kegg_id@(MtrA) & K1", {"bin1": True, "bin2": False}),
+        # A column@id inside a scoped group keeps its own column.
+        ("kegg_id@[fegenie_id@MtrA]", {"bin1": False, "bin2": True}),
+        # A listed column the annotations lack is skipped, as a `|` part is.
+        ("fegenie_id+sulfur_id@[MtrA]", {"bin1": False, "bin2": True}),
+    ],
+)
+def test_a_column_scope_reaches_every_gene_id_in_its_group(tmp_path, rule, expected):
+    compiled = sheet(rule)
+    hits = load(tmp_path, compiled, annotations=SCOPED)
+    assert present(hits.evaluate(compiled, "genome"), "genome") == expected
+
+
+def test_a_gene_in_two_scoped_columns_counts_once(tmp_path):
+    annotations = "query_id\tinput_fasta\tkegg_id\tmydb_id\nbin1_1\tbin1\tK1\tK1\n"
+    compiled = sheet("at_least(2, kegg_id+mydb_id@K1, COUNTS)", "kegg_id+mydb_id@K1")
+    hits = load(tmp_path, compiled, annotations=annotations)
+    genome = pl.concat(hits.evaluate(compiled, "genome").values())
+    assert genome.select("present", "gene_ids_present").rows() == [
+        (False, "KEGG_ID+MYDB_ID@K1"),
+        (True, "KEGG_ID+MYDB_ID@K1"),
+    ]
+    genes = pl.concat(hits.evaluate(compiled, "gene").values())
+    assert genes["gene_count"].struct.unnest().rows() == [(0,), (1,)]
+
+
+def test_a_scope_whose_columns_are_all_missing_omits_the_rule(tmp_path, caplog):
+    compiled = sheet("sulfur_id+iron_id@[K00399]")
+    assert not load(tmp_path, compiled).evaluate(compiled, "genome")
+    assert "the annotations lack iron_id, sulfur_id: r0" in caplog.text
+
+
+def aliased_sheet(rule: str) -> CompiledRules:
+    """`rule` beside alias @Iron = MtrA."""
+    return CompiledRules.from_rules(
+        rules=pl.DataFrame(
+            {
+                "name": ["r0", ""],
+                "alias": ["", "Iron"],
+                "rule": [rule, "MtrA"],
+                "group": ["G", None],
+            }
+        ).lazy()
+    )
+
+
+def test_a_column_scope_reaches_an_aliases_gene_ids(tmp_path):
+    compiled = aliased_sheet("fegenie_id@[@Iron]")
+    hits = load(tmp_path, compiled, annotations=SCOPED)
+    assert present(hits.evaluate(compiled, "genome"), "genome") == {
+        "bin1": False,
+        "bin2": True,
+    }
+
+
+@pytest.mark.parametrize("rule", ["fegenie_id@[Iron]", "fegenie_id@Iron"])
+def test_a_scoped_gene_id_named_like_an_alias_is_an_error(rule):
+    with pytest.raises(RuleError, match="did you mean @Iron"):
+        aliased_sheet(rule)

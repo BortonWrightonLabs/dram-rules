@@ -6,7 +6,7 @@ import json
 import logging
 import operator
 from collections.abc import Iterator, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, ClassVar, Literal
 
@@ -52,6 +52,10 @@ PFAM = r"PF\d{5}"
 COMPUTED_COLUMNS: dict[str, tuple[str, ...]] = {
     "dbcan_id_ec": ("dbcan_id", "dbcan_sub_ec"),
 }
+
+# Between the columns a Gene ID is scoped to, as in `fegenie_id+iron_id@MtrA`
+# (rules.lark `columns`).
+SCOPE_SEPARATOR = "+"
 
 # Annotation columns that never hold rule identifiers, so they are not searched,
 # and a `column@id` naming one is an error.
@@ -272,11 +276,17 @@ def _bracketed(part: Expr) -> str:
 @dataclass(frozen=True)
 class Name(Expr):
     """A gene ID; `qualifier@value` counts only hits in annotation column
-    `qualifier`. As a function argument it can also be a bare word, such as a
+    `qualifier`, or in any of its `+`-separated columns (`a+b@value`). As a
+    function argument it can also be a bare word, such as a
     column name, a number or a choice like COUNTS, depending on the parameter."""
 
     value: str
     qualifier: str | None = None
+
+    @property
+    def columns(self) -> list[str]:
+        """The annotation columns a scoped gene ID is looked up in."""
+        return self.qualifier.split(SCOPE_SEPARATOR) if self.qualifier else []
 
     def __str__(self):
         return f"{self.qualifier}@{self.value}" if self.qualifier else self.value
@@ -290,6 +300,24 @@ class Alias(Expr):
 
     def __str__(self):
         return f"@{self.value}"
+
+
+@dataclass(frozen=True)
+class Scoped(Expr):
+    """`columns@[part]`: every Gene ID in `part` without columns of its own
+    counts only hits in `columns`. Removed when compiling."""
+
+    columns: tuple[str, ...]
+    part: Expr
+
+    def children(self):
+        return (self.part,)
+
+    def with_children(self, children):
+        return Scoped(self.columns, children[0])
+
+    def __str__(self):
+        return f"{SCOPE_SEPARATOR.join(self.columns)}@[{self.part}]"
 
 
 @dataclass(frozen=True)
@@ -445,6 +473,16 @@ class BoundCall(Expr):
                 found += value if param.variadic else (value,)
         return tuple(found)
 
+    def with_children(self, children):
+        new, args = iter(children), []
+        for param, value in zip(self.function.params, self.args):
+            if param.kind.is_expression and param.variadic:
+                value = tuple(next(new) for _ in value)
+            elif param.kind.is_expression:
+                value = next(new)
+            args.append(value)
+        return replace(self, args=tuple(args))
+
     def __str__(self):
         def text(value):
             if isinstance(value, bool):
@@ -472,9 +510,16 @@ class ASTTransformer(Transformer):
     def simple_name(self, items):
         return Name(value=str(items[0]), qualifier=None)
 
+    def columns(self, items):
+        return tuple(str(item) for item in items)
+
     def qualified_name(self, items):
-        qualifier, value = items
-        return Name(value=str(value), qualifier=str(qualifier))
+        columns, value = items
+        return Name(value=str(value), qualifier=SCOPE_SEPARATOR.join(columns))
+
+    def scoped(self, items):
+        columns, part = items
+        return Scoped(columns, part)
 
     def quoted_name(self, items):
         val_index = 0 if (len(items) == 1) else 1
@@ -616,6 +661,13 @@ class _ArgumentError(RuleError):
     """A problem with a call's own arguments (not with a sub-rule inside them)."""
 
 
+def _check_searched(expr: Expr, columns: Sequence[str]) -> None:
+    if never := [c for c in columns if c in NON_ID_ANNOTATION_COLUMNS]:
+        raise RuleError(
+            f"{expr} can never match: {', '.join(never)} never holds Gene IDs"
+        )
+
+
 class RuleCompiler:
     """Turns parsed rules (aliases already expanded) into compiled rules.
 
@@ -634,12 +686,13 @@ class RuleCompiler:
 
     def compile(self, expr: Expr) -> tuple[Expr, ValueKind]:
         match expr:
-            case Name(qualifier=column) if column in NON_ID_ANNOTATION_COLUMNS:
-                raise RuleError(
-                    f"{expr} can never match: {column} never holds Gene IDs"
-                )
             case Name():
+                _check_searched(expr, expr.columns)
                 return expr, ValueKind.PER_SAMPLE
+            case Scoped(columns=columns, part=part):
+                _check_searched(expr, columns)
+                compiled, kind = self.compile(part)
+                return scope_gene_ids(compiled, list(columns)), kind
             case Alias(value=name):
                 raise RuleError(f"Undefined alias: @{name}")
             case Number() | String() | OpLit():
@@ -843,6 +896,17 @@ def gene_ids(expr: Expr) -> set[str]:
     return {str(node) for node in walk(expr) if isinstance(node, Name)}
 
 
+def scope_gene_ids(expr: Expr, columns: list[str]) -> Expr:
+    """A compiled rule with each of its unscoped gene IDs scoped to `columns`."""
+    if isinstance(expr, Name):
+        return (
+            expr if expr.qualifier else Name(expr.value, SCOPE_SEPARATOR.join(columns))
+        )
+    return expr.with_children(
+        tuple(scope_gene_ids(child, columns) for child in expr.children())
+    )
+
+
 def _scan_rules_tsv(path: str | Path) -> pl.LazyFrame:
     """Lazily read a rules TSV, dropping rows that are entirely empty."""
     return scan_tsv(
@@ -921,11 +985,13 @@ class CompiledRules:
         rules_compiled, features_by_rules = {}, {}
         for name, expr in rules.items():
             try:
-                rules_compiled[name] = compiler.compile_rule(
-                    expand_macros(expr, definitions)
-                )
-                features_by_rules[name] = gene_ids(rules_compiled[name])
-                _check_not_alias_names(features_by_rules[name], definitions)
+                rule = compiler.compile_rule(expand_macros(expr, definitions))
+                rules_compiled[name] = rule
+                features_by_rules[name] = gene_ids(rule)
+                # By value, so a column (written, or from `col@[...]`) can't
+                # hide an alias name missing its '@'.
+                values = {n.value for n in walk(rule) if isinstance(n, Name)}
+                _check_not_alias_names(values, definitions)
             except RuleError as e:
                 raise RuleError(f"Rule '{name}': {e}") from None
         needed_features = set().union(*features_by_rules.values())
@@ -1232,11 +1298,20 @@ def prepare_present_map_df(
     needed = pl.LazyFrame(
         {
             hit_col: features,
-            "_scope": [column or None for column, _, _ in parts],
+            "_scope": [
+                column.split(SCOPE_SEPARATOR) if column else None
+                for column, _, _ in parts
+            ],
             "_match_id": [value for _, _, value in parts],
         },
-        schema={hit_col: pl.String, "_scope": pl.String, "_match_id": pl.String},
+        schema={
+            hit_col: pl.String,
+            "_scope": pl.List(pl.String),
+            "_match_id": pl.String,
+        },
     ).with_columns(_match_id=_match_key(pl.col("_match_id")))
+    # One row per column a scoped identifier is looked up in (`a+b@id`).
+    needed = needed.explode("_scope")
 
     return (
         pl.concat(branches, how="vertical_relaxed")
@@ -1521,12 +1596,15 @@ def _call_columns(call: BoundCall) -> set[str]:
     return named
 
 
-def _node_columns(node: Expr) -> set[str]:
-    """The annotation columns `node` itself reads."""
+def _missing_columns(node: Expr, columns: set[str]) -> set[str]:
+    """The annotation columns `node` itself needs that are not in `columns`. A
+    gene ID scoped to several columns needs any one of them, as `a | b` does."""
     if isinstance(node, BoundCall):
-        return _call_columns(node)
+        return _call_columns(node) - columns
     if isinstance(node, Name) and node.qualifier:
-        return set(COMPUTED_COLUMNS.get(node.qualifier, (node.qualifier,)))
+        needs = [set(COMPUTED_COLUMNS.get(c, (c,))) for c in node.columns]
+        if not any(sources <= columns for sources in needs):
+            return set().union(*needs) - columns
     return set()
 
 
@@ -1537,12 +1615,7 @@ def prune(expr: Expr, columns: set[str]) -> tuple[Expr | None, set[str]]:
     column anywhere in its arguments: dropping a gene list member would change
     what `percent` is a percentage of."""
     if isinstance(expr, (BoundCall, Name)):
-        missing = {
-            column
-            for node in walk(expr)
-            for column in _node_columns(node)
-            if column not in columns
-        }
+        missing = set().union(*(_missing_columns(node, columns) for node in walk(expr)))
         return (None, missing) if missing else (expr, set())
     pruned = [prune(child, columns) for child in expr.children()]
     kept = tuple(part for part, _ in pruned if part is not None)

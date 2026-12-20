@@ -19,6 +19,11 @@ and_expr: atom ("&" atom)+                -> and_
 
 ?atom: call
      | literal
+     // Every Gene ID inside counts only hits in `columns`: kegg_id@[A & B]
+     | columns "@" "[" expr "]"           -> scoped
+     | columns "@" "[" step_expr "]"      -> scoped
+     | columns "@" "(" expr ")"           -> scoped
+     | columns "@" "(" step_expr ")"      -> scoped
      | "[" expr "]"                       -> group
      | "[" step_expr "]"                  -> group
      | "(" expr ")"                       -> group
@@ -42,11 +47,14 @@ list_lit: "[" expr ("," expr)+ "]"        -> step_
         | STRING                          -> string
 
 name_ref: IDENT                           -> simple_name
-        | IDENT "@" IDENT                 -> qualified_name
+        | columns "@" IDENT               -> qualified_name
         | BTICK_NAME                      -> quoted_name
-        | IDENT "@" BTICK_NAME            -> quoted_name
+        | columns "@" BTICK_NAME          -> quoted_name
         | "@" IDENT                       -> alias_name
         | "@" BTICK_NAME                  -> quoted_alias_name
+
+// Annotation columns to look Gene IDs up in: fegenie_id+iron_id
+columns: IDENT ("+" IDENT)*
 
 OP: ">=" | "<=" | "==" | "!=" | ">" | "<"
 IDENT: /[A-Za-z0-9_\-\.:;]+/
