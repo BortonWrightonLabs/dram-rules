@@ -5,7 +5,7 @@ import functools
 import json
 import logging
 import operator
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, ClassVar, Literal
@@ -321,6 +321,45 @@ class Scoped(Expr):
 
 
 @dataclass(frozen=True)
+class GeneGroup(Expr):
+    """`{part}`: per sample, the number of genes (annotation rows) that each
+    satisfy `part` on their own. Inside, Gene IDs and row filters both test
+    the gene."""
+
+    part: Expr
+
+    def children(self):
+        return (self.part,)
+
+    def with_children(self, children):
+        return GeneGroup(children[0])
+
+    @property
+    def reads_rows(self) -> bool:
+        """Whether testing the group reads annotation rows, not only Hits:
+        for its row filters, or to find genes without any of its Gene IDs."""
+        return not _needs_gene_id(self.part) or any(
+            isinstance(node, BoundCall) for node in walk(self.part)
+        )
+
+    def __str__(self):
+        return f"{{{self.part}}}"
+
+
+def _needs_gene_id(expr: Expr) -> bool:
+    """Whether a gene with none of the Gene IDs in `expr` can't satisfy it, so
+    only genes with one of them need testing. False when unsure (`not(...)`)."""
+    match expr:
+        case Name():
+            return True
+        case And(parts=parts):
+            return any(_needs_gene_id(p) for p in parts)
+        case Or(parts=parts):
+            return all(_needs_gene_id(p) for p in parts)
+    return False
+
+
+@dataclass(frozen=True)
 class AliasRef(Expr):
     """An expanded `@name`: its definition, plus where it came from, so
     messages can name the alias the user wrote. Removed when compiling."""
@@ -521,6 +560,13 @@ class ASTTransformer(Transformer):
         columns, part = items
         return Scoped(columns, part)
 
+    def gene_group(self, items):
+        return GeneGroup(items[0])
+
+    def scoped_gene_group(self, items):
+        columns, part = items
+        return Scoped(columns, GeneGroup(part))
+
     def quoted_name(self, items):
         val_index = 0 if (len(items) == 1) else 1
         items[val_index] = (
@@ -693,6 +739,8 @@ class RuleCompiler:
                 _check_searched(expr, columns)
                 compiled, kind = self.compile(part)
                 return scope_gene_ids(compiled, list(columns)), kind
+            case GeneGroup(part=part):
+                return GeneGroup(self.compile_gene(part)), ValueKind.PER_SAMPLE
             case Alias(value=name):
                 raise RuleError(f"Undefined alias: @{name}")
             case Number() | String() | OpLit():
@@ -726,6 +774,42 @@ class RuleCompiler:
             case PipeChain():
                 return self.compile_pipe(expr), ValueKind.PER_SAMPLE
         raise TypeError(f"Unexpected rule node: {expr!r}")
+
+    def compile_gene(self, expr: Expr) -> Expr:
+        """Compile the inside of `{...}`: Gene IDs and row filters, joined by
+        `&`, `|` and `not(...)`, all testing one gene."""
+        match expr:
+            case Name():
+                _check_searched(expr, expr.columns)
+                return expr
+            case Scoped(columns=columns, part=part):
+                _check_searched(expr, columns)
+                return scope_gene_ids(self.compile_gene(part), list(columns))
+            case AliasRef(name=name, body=body):
+                try:
+                    return self.compile_gene(body)
+                except RuleError as e:
+                    raise RuleError(f"in @{name}: {e}") from None
+            case GeneGroup(part=part):  # a group of one gene inside another
+                return self.compile_gene(part)
+            case Not(part=part):
+                return Not(self.compile_gene(part))
+            case Steps():
+                raise RuleError(
+                    f"{expr}: steps (',') can't be inside {{...}}, which tests one gene"
+                )
+            case And() | Or():
+                return expr.with_children(
+                    tuple(self.compile_gene(p) for p in expr.parts)
+                )
+            case Call():
+                bound, kind = self.bind(expr)
+                if kind is ValueKind.ROW_FILTER:
+                    return bound
+        raise RuleError(
+            f"{expr} can't be inside {{...}}, which tests one gene: only Gene IDs"
+            " and row filters (filter_...) can"
+        )
 
     def expect(self, expr: Expr, kind: ValueKind) -> Expr:
         compiled, got = self.compile(expr)
@@ -931,7 +1015,8 @@ class CompiledRules:
     def reads_rows(self) -> bool:
         """Whether any rule calls a function that reads annotation rows."""
         return any(
-            isinstance(node, BoundCall) and node.function.rows_param is not None
+            (isinstance(node, BoundCall) and node.function.rows_param is not None)
+            or (isinstance(node, GeneGroup) and node.reads_rows)
             for expr in self.rules.values()
             for node in walk(expr)
         )
@@ -1373,6 +1458,10 @@ class Evaluator:
         present_map: hit counts per (uppercase) gene ID, one value per sample.
         sample_col: name of the sample column in `annotations`.
         annotations: annotation rows, for functions that read rows (`Rows`).
+        hits: one row per gene and Gene ID (`prepare_present_map_df`), with
+            `sample_col`, for gene groups `{...}`.
+        group_genes: the genes satisfying each gene group, when already found
+            (as `Evaluator.group_genes` gives them); else found from `hits`.
     """
 
     def __init__(
@@ -1381,8 +1470,11 @@ class Evaluator:
         present_map: dict[str, np.ndarray],
         sample_col: str,
         annotations: pl.DataFrame | pl.LazyFrame | None,
+        hits: pl.DataFrame | None = None,
+        group_genes: Callable[[GeneGroup], pl.DataFrame] | None = None,
     ):
         self.samples = samples
+        self.hits = hits
         self.present_map = present_map
         self.annotations = annotations
         self.columns = (
@@ -1392,6 +1484,7 @@ class Evaluator:
         )
         self.sample_col = sample_col
         self._no_hits = np.zeros(len(samples))
+        self._sample_index = {s: i for i, s in enumerate(samples)}
         self._all_rows = (
             Rows(annotations, sample_col, samples) if annotations is not None else None
         )
@@ -1399,6 +1492,7 @@ class Evaluator:
         # cache shared by the whole class, keeping every Evaluator (and its
         # annotations DataFrame) alive for the life of the process.
         self.evaluate = functools.cache(self._evaluate)
+        self.group_genes = group_genes or functools.cache(self._group_genes)
 
     def _evaluate(self, expr: Expr) -> np.ndarray:
         """Per-sample value of a compiled rule: hit counts or True/False."""
@@ -1417,12 +1511,86 @@ class Evaluator:
             case BoundCall():
                 rows = self._rows(expr) if expr.function.rows_param else None
                 return self._call(expr, rows)
+            case GeneGroup():
+                # Not `Rows.per_sample`: polars' overhead, at the gene level
+                # once per genome and group, took most of the run.
+                counts = np.zeros(len(self.samples))
+                genes = self.group_genes(expr)[self.sample_col]
+                for sample, n in genes.value_counts().iter_rows():
+                    counts[self._sample_index[sample]] = n
+                return counts
             case PipeChain(parts=parts):
                 rows = self._rows(expr)
                 for row_filter in parts[:-1]:
                     rows = rows.filter(self.row_filter(row_filter))
                 return self._call(parts[-1], rows)
         raise RuleError(f"Can't evaluate {expr} per sample")
+
+    def _group_genes(self, group: GeneGroup) -> pl.DataFrame:
+        """The genes satisfying `group`: one row per gene, with the sample
+        column and `_hits`, the group's Gene IDs that made it hold for the
+        gene (uppercase): not those under `not(...)`, nor a false `|` part's."""
+        if self.hits is None:
+            raise RuleError(f"{group} tests genes, but no Hits were given")
+        key = list(dict.fromkeys([self.sample_col, "genome", "query_id"]))
+        ids = {str(n).upper() for n in walk(group.part) if isinstance(n, Name)}
+        # Only the group's own Hits: a small table, never a second join of all.
+        genes = (
+            self.hits.lazy()
+            .filter(pl.col("hit").is_in(ids))
+            .group_by(key)
+            .agg(_hits=pl.col("hit").unique().sort())
+        )
+        if group.reads_rows:
+            # A gene can be on several rows (one per sample): any row will do.
+            rows = self._rows(group).source.lazy()
+            how = "inner" if _needs_gene_id(group.part) else "left"
+            genes = rows.join(genes, on=key, how=how).with_columns(
+                pl.col("_hits").fill_null([])
+            )
+        held = [
+            pl.when(where).then(pl.lit(gene_id))
+            for gene_id, where in self._held_by(group.part, pl.lit(True))
+        ]
+        return (
+            genes.filter(self.gene_filter(group.part))
+            .with_columns(
+                _hits=pl.concat_list(held) if held else pl.lit([], pl.List(pl.String))
+            )
+            .group_by(key)
+            .agg(pl.col("_hits").explode().drop_nulls().unique().sort())
+            .collect()
+        )
+
+    def _held_by(self, expr: Expr, where: pl.Expr) -> list[tuple[str, pl.Expr]]:
+        """(Gene ID, rows where it helps `expr` hold) of a gene group's inside,
+        on rows where `expr` holds (`where`). `not(...)` and row filters
+        hold by no Gene ID; a `|` part only where it holds itself."""
+        match expr:
+            case Name():
+                return [(str(expr).upper(), where)]
+            case Or(parts=parts):
+                return [
+                    held
+                    for p in parts
+                    for held in self._held_by(p, where & self.gene_filter(p))
+                ]
+            case And(parts=parts):
+                return [held for p in parts for held in self._held_by(p, where)]
+        return []
+
+    def gene_filter(self, expr: Expr) -> pl.Expr:
+        """The Polars expression of the inside of a gene group, on rows with
+        `_hits`, the gene's Gene IDs."""
+        match expr:
+            case Name():
+                return pl.col("_hits").list.contains(str(expr).upper())
+            case Not(part=part):
+                return ~self.gene_filter(part)
+            case And(parts=parts) | Or(parts=parts):
+                combine = operator.and_ if expr.needs_all else operator.or_
+                return functools.reduce(combine, (self.gene_filter(p) for p in parts))
+        return self.row_filter(expr)
 
     def _rows(self, expr: Expr) -> Rows:
         """All annotation rows, for `expr` that reads them."""
@@ -1771,6 +1939,7 @@ def evaluate(
         additional_cols=additional_cols,
         anno_df=hits if abundance_col else None,
         value_col=abundance_col,
+        hits=hits,
     )
 
 
@@ -1816,6 +1985,14 @@ def _with_rule_columns(
         compiled.df.select(label_col, group_col, *(additional_cols or [])),
         on=label_col,
     )
+
+
+def _outside_groups(expr: Expr):
+    """`expr` and every node below it, but not the nodes inside a gene group."""
+    yield expr
+    if not isinstance(expr, GeneGroup):
+        for child in expr.children():
+            yield from _outside_groups(child)
 
 
 def _any_gene_id(expr: Expr) -> set[str] | None:
@@ -1911,6 +2088,16 @@ def _evaluate_genes(
     any_of = {rn: ids for rn in names if (ids := _any_gene_id(rules[rn])) is not None}
     counts = _count_any_of(any_of, hits, genes, genomes, samples, sums)
     evaluated = {rn: [] for rn in names if rn not in any_of}
+    # Each gene group's genes found once for every genome: once per genome
+    # took minutes for a few hundred groups. Keyed by genome; None: no genes.
+    whole = Evaluator([], {}, "query_id", annotations, hits)
+    group_genes = {}
+    for group in {
+        n for rn in evaluated for n in walk(rules[rn]) if isinstance(n, GeneGroup)
+    }:
+        found = whole.group_genes(group)
+        group_genes[group] = found.partition_by("genome", as_dict=True)
+        group_genes[group][None] = found.clear()
     for genome in genomes if evaluated else ():
         genome_genes = genes_by_genome.get((genome,), genes.clear())
         gene_names = genome_genes["query_id"].to_list()
@@ -1930,6 +2117,9 @@ def _evaluate_genes(
             present_map,
             "query_id",
             annotations.filter(pl.col("genome") == genome),
+            group_genes=lambda group, genome=genome: group_genes[group].get(
+                (genome,), group_genes[group][None]
+            ),
         )
         for rn, genome_counts in evaluated.items():
             with _in_rule(rn):
@@ -1980,6 +2170,7 @@ def _evaluate_units(
     additional_cols: list[str] | None = None,
     anno_df: pl.DataFrame | None = None,
     value_col: str | None = None,
+    hits: pl.DataFrame | None = None,
 ) -> RuleResults:
     """Presence or Coverage per genome or sample, with abundance from
     `anno_df[value_col]` when given."""
@@ -1988,6 +2179,7 @@ def _evaluate_units(
         present_map=present_map,
         sample_col=sample_col,
         annotations=annotations,
+        hits=hits,
     )
     dfs, value_cols = {}, {}
     rules = _available_rules(compiled, ev.columns)
@@ -2013,19 +2205,24 @@ def _evaluate_units(
             out = out.with_columns(pl.lit(rn).alias(label_col))
             # anno_df/present_map hold uppercased ids (CompiledRules.needed_features)
             features = sorted({f.upper() for f in compiled.features_by_rules[rn]})
-            hits = [[] for _ in samples]
+            hits = [set() for _ in samples]
 
-            for feature in features:
-                counts = present_map.get(feature)
-                if counts is not None:
+            # A group's Gene IDs are named only on the genes it matched.
+            for node in _outside_groups(expr):
+                if isinstance(node, Name):
+                    counts = present_map.get(str(node).upper(), ev._no_hits)
                     for i in np.flatnonzero(counts):
-                        hits[i].append(feature)
+                        hits[i].add(str(node).upper())
+                elif isinstance(node, GeneGroup):
+                    genes = ev.group_genes(node)
+                    for sample, ids in zip(genes[sample_col], genes["_hits"]):
+                        hits[ev._sample_index[sample]].update(ids)
 
             # join on the sample column, so the order of `out` doesn't matter
             hit_df = pl.DataFrame(
                 {
                     sample_col: samples,
-                    "gene_ids_present": [", ".join(ids) for ids in hits],
+                    "gene_ids_present": [", ".join(sorted(ids)) for ids in hits],
                 }
             )
             out = out.join(

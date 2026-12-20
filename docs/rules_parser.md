@@ -421,6 +421,44 @@ can't be used before `->`; both are reported when the sheets load. By
 convention, aliases that hold a row filter are named `...Filter`, such as
 `@NitrateReductaseFilter`, so their role is clear wherever they are used.
 
+### Gene Groups
+
+Braces hold a group within **one gene**: `{...}` holds for a sample when at
+least one of its genes satisfies everything inside on its own. Square brackets
+group within a sample, so `K00370 & EC:1.7.5.1` holds when two different genes
+carry the two ids, but `{K00370 & EC:1.7.5.1}` only when one gene carries both:
+
+```text
+{K12345 & EC:1.2.3.4}
+{GH126 & EC:3.2.1.1}
+dbcan_id+dbcan_sub_ec@{GH126 & 3.2.1.1}
+{K00370 & (EC:1.7.5.1 | EC:1.7.99.4)}
+{K00370 & filter_contains(kegg_description, "nitrate")}
+{@PotentialAMG & (K00370 | K00371)}
+```
+
+- Inside braces, `&`, `|`, `not(...)`, aliases and `column@` mean what they
+  mean outside, tested on each gene. `column@{...}` scopes every Gene ID inside,
+  as `column@[...]` does.
+- [Row filters](#row-filters-and-pipes), and aliases holding one, test the same
+  gene, so they mix freely with Gene IDs inside braces.
+- Steps (`,`), pipes, and functions that summarise a sample, such as
+  `count_rows` or `at_least`, can't be inside braces; the sheet fails to load,
+  naming the rule.
+- A group inside a group is the same gene: `{K1 & {K2 | K3}}` is
+  `{K1 & [K2 | K3]}`.
+- Outside, a gene group is used like a Gene ID: in `&`, `|`, steps, and
+  `at_least(n, [...], mode=COUNTS)`, where it counts the genes satisfying it.
+- In `gene_ids_present`, a group names only the Gene IDs of the genes it
+  matched.
+- A group's Gene IDs and row filters need their columns, as they do outside:
+  a rule needing a column the annotations lack is left out with a warning.
+
+A group is tested only on the genes carrying one of its Gene IDs, which is
+cheap. A group a gene without any of them could satisfy, such as `{not(K1)}`
+(any gene without K1) or one of row filters only, is tested on every
+annotation row, which is slower.
+
 ## Rule Options
 
 The optional `rule_options` column contains strict JSON. JSON object keys and
