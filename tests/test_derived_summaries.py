@@ -262,6 +262,23 @@ def test_viz_custom_sheets_get_a_custom_derived_summary(tmp_path, ecosystems):
     ]
 
 
+def test_scoped_gene_ids_are_counted_in_their_column(tmp_path, ecosystems):
+    rules = (
+        "fegenie_id@Cyc2_repCluster1 | kegg_id@Cyc2_repCluster1"
+        " | dbcan_id_ec@GH18;EC:3.2.1.14"
+    )
+    viz = write(tmp_path, "mine.tsv", f"name\trule\tgroup\nR\t{rules}\tG\n")
+    args = ["--sum", "--topics", "none", "--ecos", "none", "--viz_custom", str(viz)]
+    _, out = run(tmp_path, *args)
+    df = pl.read_csv(out / "SUMMARIZE/custom_derived_summary.tsv", separator="\t")
+    # Described by the Gene ID after the column; counted only in that column.
+    assert df.select("gene_id", "gene_description", "bin1").rows() == [
+        ("fegenie_id@Cyc2_repCluster1", "cyc2", 2),
+        ("kegg_id@Cyc2_repCluster1", "cyc2", 0),
+        ("dbcan_id_ec@GH18;EC:3.2.1.14", "G; R", 1),
+    ]
+
+
 def test_descriptions_option_adds_custom_tables(tmp_path, ecosystems):
     viz = write(tmp_path, "mine.tsv", "name\trule\tgroup\nR\tK77777\tG\n")
     mine = write(tmp_path, "d.tsv", "gene_id\tdescription\nK77777\tmine\n")

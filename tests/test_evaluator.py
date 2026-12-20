@@ -294,6 +294,10 @@ def test_group_mixing_coverage_settings_is_an_error():
         ),
         ("column_sum_values(x,ge,10)", "sum_column(col, >=, 10)"),
         ("at_least(n=2, [K1])", "positional argument"),
+        # Columns never searched for Gene IDs.
+        ("rank@K1", "rank@K1 can never match: rank never holds Gene IDs"),
+        ("at_least(1, [K1, genome@K1])", "genome never holds Gene IDs"),
+        ("query_id@K1 | K2", "query_id never holds Gene IDs"),
     ],
 )
 def test_rule_errors_name_the_problem(rule, message):
