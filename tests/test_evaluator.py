@@ -300,6 +300,14 @@ def test_group_mixing_coverage_settings_is_an_error():
         ("query_id@K1 | K2", "query_id never holds Gene IDs"),
         ("kegg_id+rank@K1", "rank never holds Gene IDs"),
         ("genome@[K1 & K2]", "genome@[K1 & K2] can never match"),
+        # Gene groups test one gene.
+        ("{K1, K2}", "steps (',') can't be inside {...}"),
+        ("{K1 & count_rows(>=, 1)}", "count_rows(>=, 1) can't be inside {...}"),
+        ("{at_least(1, [K1, K2])}", "can't be inside {...}"),
+        ("{K1 & percent(50, [K2])}", "percent(50, K2) can't be inside {...}"),
+        ("{K1 -> count_rows(>=, 1)}", "can't be inside {...}"),
+        ("rank@{K1 & K2}", "never holds Gene IDs"),
+        ("{filter_contains(desc, x)} -> count_rows(>=, 1)", "per-sample"),
     ],
 )
 def test_rule_errors_name_the_problem(rule, message):
@@ -897,6 +905,10 @@ def test_rule_without_a_group_is_an_error_naming_it():
         ("count_rows(>=, 1)", True),
         ("filter_contains(desc, x) -> count_rows(>=, 1)", True),
         ('K00399 & tax("Archaea")', True),
+        # A gene group reads rows for its filters, or to find genes without its ids.
+        ("{K1 & K2}", False),
+        ("{K1 & filter_contains(desc, x)}", True),
+        ("{not(K1)}", True),
     ],
 )
 def test_reads_rows_when_any_rule_calls_a_row_reading_function(rule, reads):

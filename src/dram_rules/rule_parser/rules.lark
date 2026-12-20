@@ -24,6 +24,11 @@ and_expr: atom ("&" atom)+                -> and_
      | columns "@" "[" step_expr "]"      -> scoped
      | columns "@" "(" expr ")"           -> scoped
      | columns "@" "(" step_expr ")"      -> scoped
+     // Holds when one gene (annotation row) satisfies everything inside: {K1 & K2}
+     | columns "@" "{" expr "}"           -> scoped_gene_group
+     | columns "@" "{" step_expr "}"      -> scoped_gene_group
+     | "{" expr "}"                       -> gene_group
+     | "{" step_expr "}"                  -> gene_group
      | "[" expr "]"                       -> group
      | "[" step_expr "]"                  -> group
      | "(" expr ")"                       -> group

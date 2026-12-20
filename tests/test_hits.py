@@ -272,3 +272,123 @@ def test_a_column_scope_reaches_an_aliases_gene_ids(tmp_path):
 def test_a_scoped_gene_id_named_like_an_alias_is_an_error(rule):
     with pytest.raises(RuleError, match="did you mean @Iron"):
         aliased_sheet(rule)
+
+
+# bin1_1 has K1 and the EC on one gene; bin2 has them on two genes.
+GENES = """\
+query_id\tinput_fasta\tkegg_id\tfegenie_id\tkegg_EC\tkegg_description
+bin1_1\tbin1\tK1\t\tEC:1.2.3.4\tnitrate reductase
+bin1_2\tbin1\tK2\t\t\tother
+bin2_1\tbin2\tK1\tK2\t\tnitrate reductase
+bin2_2\tbin2\t\t\tEC:1.2.3.4\tother
+"""
+
+
+@pytest.mark.parametrize(
+    "rule, expected",
+    [
+        ("{K1 & EC:1.2.3.4}", {"bin1": True, "bin2": False}),
+        ("K1 & EC:1.2.3.4", {"bin1": True, "bin2": True}),
+        ("{K1 & (EC:1.9.9.9 | EC:1.2.3.4)}", {"bin1": True, "bin2": False}),
+        # Scoped: bin2_1's K2 is a FeGenie hit.
+        ("kegg_id@{K1 & K2}", {"bin1": False, "bin2": False}),
+        ("{kegg_id@K1 & fegenie_id@K2}", {"bin1": False, "bin2": True}),
+        ("kegg_id+fegenie_id@{K1 & K2}", {"bin1": False, "bin2": True}),
+        # Row filters test the same gene.
+        (
+            '{EC:1.2.3.4 & filter_contains(kegg_description, "nitrate")}',
+            {"bin1": True, "bin2": False},
+        ),
+        (
+            '{filter_contains(kegg_description, "nitrate")}',
+            {"bin1": True, "bin2": True},
+        ),
+        # not(...) alone: any gene without K1.
+        ("{not(K1)}", {"bin1": True, "bin2": True}),
+        ("{K2 & not(EC:1.2.3.4)}", {"bin1": True, "bin2": True}),
+        ("{K1 & not(EC:1.2.3.4)}", {"bin1": False, "bin2": True}),
+        # A group inside a group is the same gene.
+        ("{K1 & {EC:1.2.3.4 | K2}}", {"bin1": True, "bin2": True}),
+        ("{K1 & {EC:1.2.3.4}} | K9", {"bin1": True, "bin2": False}),
+    ],
+)
+def test_a_gene_group_holds_when_one_gene_satisfies_it(tmp_path, rule, expected):
+    compiled = sheet(rule)
+    hits = load(tmp_path, compiled, annotations=GENES)
+    assert present(hits.evaluate(compiled, "genome"), "genome") == expected
+
+
+def test_gene_ids_present_names_the_genes_a_group_matched(tmp_path):
+    compiled = sheet("{K1 & EC:1.2.3.4} | K2")
+    hits = load(tmp_path, compiled, annotations=GENES)
+    genome = pl.concat(hits.evaluate(compiled, "genome").values())
+    # bin2 has K1 and the EC on different genes, so only K2 is named.
+    assert genome.select("genome", "gene_ids_present").rows() == [
+        ("bin1", "EC:1.2.3.4, K1, K2"),
+        ("bin2", "K2"),
+    ]
+
+
+def test_at_least_counts_the_genes_satisfying_a_group(tmp_path):
+    annotations = GENES + "bin1_3\tbin1\tK1\t\tEC:1.2.3.4\tother\n"
+    compiled = sheet(
+        "at_least(2, [{K1 & EC:1.2.3.4}], mode=COUNTS)",
+        "at_least(2, [{K1 & EC:1.2.3.4}, K2])",
+    )
+    hits = load(tmp_path, compiled, annotations=annotations)
+    genome = hits.evaluate(compiled, "genome")
+    assert present(genome, "genome") == {"bin1": True, "bin2": False}
+    assert present(genome, "genome", "r1") == {"bin1": True, "bin2": False}
+
+
+def test_a_row_filter_alias_tests_the_groups_gene(tmp_path):
+    compiled = CompiledRules.from_rules(
+        rules=pl.DataFrame(
+            {
+                "name": ["r0", ""],
+                "alias": ["", "Nitrate"],
+                "rule": [
+                    "{@Nitrate & EC:1.2.3.4}",
+                    'filter_contains(kegg_description, "nitrate")',
+                ],
+                "group": ["G", None],
+            }
+        ).lazy()
+    )
+    hits = load(tmp_path, compiled, annotations=GENES)
+    assert present(hits.evaluate(compiled, "genome"), "genome") == {
+        "bin1": True,
+        "bin2": False,
+    }
+
+
+def test_gene_groups_at_the_sample_and_gene_levels(tmp_path):
+    mapping = "Geneid\tS1\tS2\nbin1_1\t1\t0\nbin2_1\t1\t1\nbin2_2\t0\t1\n"
+    compiled = sheet(
+        "{K1 & EC:1.2.3.4}", '{K1 & filter_contains(kegg_description, "nitrate")}'
+    )
+    hits = load(tmp_path, compiled, annotations=GENES, mapping=mapping)
+    samples = hits.evaluate(compiled, "sample")
+    assert present(samples, "sample") == {"S1": True, "S2": False}
+    assert present(samples, "sample", "r1") == {"S1": True, "S2": True}
+    genes = pl.concat(hits.evaluate(compiled, "gene").values())
+    assert genes["gene_count"].struct.unnest().rows() == [(1, 0), (1, 1)]
+
+
+def test_a_gene_group_is_a_subunit_of_coverage(tmp_path):
+    compiled = CompiledRules.from_rules(
+        rules=pl.DataFrame(
+            {
+                "name": ["r0"],
+                "rule": ["{K1 & EC:1.2.3.4} & K2"],
+                "rule_options": ['{"coverage":"subunits"}'],
+                "group": ["G"],
+            }
+        ).lazy()
+    )
+    hits = load(tmp_path, compiled, annotations=GENES)
+    genome = pl.concat(hits.evaluate(compiled, "genome").values())
+    assert dict(zip(genome["genome"], genome["coverage_percentage"])) == {
+        "bin1": 1.0,
+        "bin2": 0.5,
+    }
