@@ -449,8 +449,9 @@ dbcan_id+dbcan_sub_ec@{GH126 & 3.2.1.1}
   `{K1 & [K2 | K3]}`.
 - Outside, a gene group is used like a Gene ID: in `&`, `|`, steps, and
   `at_least(n, [...], mode=COUNTS)`, where it counts the genes satisfying it.
-- In `gene_ids_present`, a group names only the Gene IDs of the genes it
-  matched.
+- In `gene_ids_present` and Sample Abundance, a group counts only the Gene
+  IDs that made it hold, on the genes it matched: `{not(K1)}` and a group of
+  row filters only add none.
 - A group's Gene IDs and row filters need their columns, as they do outside:
   a rule needing a column the annotations lack is left out with a warning.
 

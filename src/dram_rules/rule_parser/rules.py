@@ -1141,6 +1141,13 @@ def coverage_mode(rule_options: dict) -> str | None:
     return rule_options.get("coverage")
 
 
+def coverage_parts(expr: Expr, mode: str) -> tuple[Expr, ...]:
+    """The parts coverage counts: a rule's top-level steps (`a, b, c`) for
+    "steps", its top-level `&` parts for "subunits"; else the rule itself."""
+    top = Steps if mode == "steps" else And
+    return expr.parts if isinstance(expr, top) else (expr,)
+
+
 def _check_coverage_options(
     rule_options: dict[str, dict],
     df: pl.DataFrame,
@@ -1526,6 +1533,41 @@ class Evaluator:
                 return self._call(parts[-1], rows)
         raise RuleError(f"Can't evaluate {expr} per sample")
 
+    def contributions(
+        self, expr: Expr, where: np.ndarray
+    ) -> Iterator[tuple[Name | GeneGroup, np.ndarray]]:
+        """(Gene ID or gene group, samples where its Hits made `expr` true), on
+        the samples `where` `expr` holds. A `|` part contributes where it is
+        true, `&` parts and steps where all are, a function call all it
+        contains; `not(...)`, row filters and pipes contribute nothing."""
+        match expr:
+            case Name() | GeneGroup():
+                yield expr, where & self.evaluate(expr).astype(bool)
+            case Or(parts=parts):
+                for p in parts:
+                    yield from self.contributions(
+                        p, where & self.evaluate(p).astype(bool)
+                    )
+            case Combination(parts=parts):
+                for p in parts:
+                    yield from self.contributions(p, where)
+            case BoundCall():
+                # A user function's meaning is unknown: all it contains counts.
+                where = where & self.evaluate(expr).astype(bool)
+                for p in expr.children():
+                    yield from self._everything(p, where)
+
+    def _everything(
+        self, expr: Expr, where: np.ndarray
+    ) -> Iterator[tuple[Name | GeneGroup, np.ndarray]]:
+        """Every Gene ID and gene group in `expr` outside `not(...)`, where
+        it is true and `where`."""
+        if isinstance(expr, (Name, GeneGroup)):
+            yield expr, where & self.evaluate(expr).astype(bool)
+        elif not isinstance(expr, Not):
+            for child in expr.children():
+                yield from self._everything(child, where)
+
     def _group_genes(self, group: GeneGroup) -> pl.DataFrame:
         """The genes satisfying `group`: one row per gene, with the sample
         column and `_hits`, the group's Gene IDs that made it hold for the
@@ -1629,8 +1671,7 @@ class Evaluator:
         top-level `&` parts. A rule of another shape counts as one part. (The
         mode was checked when the rules were loaded.)
         """
-        top = Steps if mode == "steps" else And
-        parts = expr.parts if isinstance(expr, top) else (expr,)
+        parts = coverage_parts(expr, mode)
         present = np.stack(
             [np.asarray(self.evaluate(p)).astype(bool) for p in parts], axis=1
         )
@@ -1987,14 +2028,6 @@ def _with_rule_columns(
     )
 
 
-def _outside_groups(expr: Expr):
-    """`expr` and every node below it, but not the nodes inside a gene group."""
-    yield expr
-    if not isinstance(expr, GeneGroup):
-        for child in expr.children():
-            yield from _outside_groups(child)
-
-
 def _any_gene_id(expr: Expr) -> set[str] | None:
     """The uppercase Gene IDs of a rule that holds for a gene carrying any of
     them (one Gene ID, or Gene IDs joined by `|`); None for any other rule."""
@@ -2205,42 +2238,63 @@ def _evaluate_units(
             out = out.with_columns(pl.lit(rn).alias(label_col))
             # anno_df/present_map hold uppercased ids (CompiledRules.needed_features)
             features = sorted({f.upper() for f in compiled.features_by_rules[rn]})
-            hits = [set() for _ in samples]
-
-            # A group's Gene IDs are named only on the genes it matched.
-            for node in _outside_groups(expr):
-                if isinstance(node, Name):
-                    counts = present_map.get(str(node).upper(), ev._no_hits)
-                    for i in np.flatnonzero(counts):
-                        hits[i].add(str(node).upper())
-                elif isinstance(node, GeneGroup):
-                    genes = ev.group_genes(node)
-                    for sample, ids in zip(genes[sample_col], genes["_hits"]):
-                        hits[ev._sample_index[sample]].update(ids)
+            # Coverage: each part counted contributes where it is true.
+            parts = coverage_parts(expr, mode) if mode else (expr,)
+            ids = [set() for _ in samples]  # every Hit of these Gene IDs counts
+            group_hits = []  # the Hits a gene group matched: key, hit
+            for part in parts:
+                held = ev.evaluate(part).astype(bool)
+                for node, where in ev.contributions(part, held):
+                    if isinstance(node, Name):
+                        for i in np.flatnonzero(where):
+                            ids[i].add(str(node).upper())
+                        continue
+                    genes = ev.group_genes(node).filter(
+                        pl.col(sample_col).is_in(list(np.asarray(samples)[where]))
+                    )
+                    group_hits.append(genes.explode("_hits").drop_nulls("_hits"))
+            key = list(dict.fromkeys([sample_col, "genome", "query_id"]))
+            group_hits = (
+                pl.concat(group_hits).rename({"_hits": "hit"}).select(*key, "hit")
+                if group_hits
+                else pl.DataFrame(
+                    schema={**{k: pl.String for k in key}, "hit": pl.String}
+                )
+            )
+            id_pairs = pl.DataFrame(
+                [(sample, i) for sample, found in zip(samples, ids) for i in found],
+                schema={sample_col: pl.String, "hit": pl.String},
+                orient="row",
+            )
+            named = [set(found) for found in ids]
+            for sample, hit in group_hits.select(sample_col, "hit").iter_rows():
+                named[ev._sample_index[sample]].add(hit)
 
             # join on the sample column, so the order of `out` doesn't matter
             hit_df = pl.DataFrame(
                 {
                     sample_col: samples,
-                    "gene_ids_present": [", ".join(sorted(ids)) for ids in hits],
+                    "gene_ids_present": [", ".join(sorted(n)) for n in named],
                 }
             )
             out = out.join(
                 hit_df, on=sample_col, how="left", validate="1:1", maintain_order="left"
             )
             if anno_df is not None:
+                # Each contributing Hit once, though a Gene ID and a group reach it.
+                rule_hits = anno_df.filter(pl.col("hit").is_in(features))
+                contributing = pl.concat(
+                    [
+                        rule_hits.join(id_pairs, on=[sample_col, "hit"], how="semi"),
+                        rule_hits.join(group_hits, on=[*key, "hit"], how="semi"),
+                    ]
+                ).unique([*key, "hit"])
                 out = out.join(
-                    # Sum the abundance of this rule's hits per sample,
-                    anno_df.filter(pl.col("hit").is_in(features))
-                    .group_by(sample_col)
-                    .agg(pl.col(value_col).sum()),
+                    contributing.group_by(sample_col).agg(pl.col(value_col).sum()),
                     on=sample_col,
                     how="left",
                     validate="1:1",
-                ).with_columns(
-                    # scaled by the rule's presence or coverage.
-                    pl.col(value_col).fill_null(strategy="zero") * pl.col(check_col)
-                )
+                ).with_columns(pl.col(value_col).fill_null(0))
             frames.append(out)
 
         if frames:
