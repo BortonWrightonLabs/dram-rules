@@ -232,7 +232,7 @@ def test_a_gene_in_two_scoped_columns_counts_once(tmp_path):
     hits = load(tmp_path, compiled, annotations=annotations)
     genome = pl.concat(hits.evaluate(compiled, "genome").values())
     assert genome.select("present", "gene_ids_present").rows() == [
-        (False, "KEGG_ID+MYDB_ID@K1"),
+        (False, ""),  # a false rule names no Gene ID
         (True, "KEGG_ID+MYDB_ID@K1"),
     ]
     genes = pl.concat(hits.evaluate(compiled, "gene").values())
@@ -403,3 +403,76 @@ def test_a_gene_group_is_a_subunit_of_coverage(tmp_path):
         "bin1": 1.0,
         "bin2": 0.5,
     }
+
+
+# Abundances are powers of two, so each sum names the Hits (gene, Gene ID) in it.
+GENE_ABUNDANCES = "Geneid\tS\nbin1_1\t1\nbin1_2\t2\nbin2_1\t4\nbin2_2\t8\n"
+
+
+@pytest.mark.parametrize(
+    "rule, abundance, gene_ids",
+    [
+        # Hits: K1 on bin1_1 (1) and bin2_1 (4); K2 on bin1_2 (2) and bin2_1 (4);
+        # EC:1.2.3.4 on bin1_1 (1) and bin2_2 (8).
+        ("K1", 5, "K1"),
+        # A false `|` part contributes nothing.
+        ("(K1 & K9) | K2", 6, "K2"),
+        ("K1 & K9", 0, ""),
+        # A Hit reached by two parts counts once.
+        ("K1 | (K1 & K2)", 11, "K1, K2"),
+        ("{K1 & not(K2)} | K1", 5, "K1"),
+        # A group contributes its Gene IDs on the genes it matched.
+        ("{K1 & EC:1.2.3.4}", 2, "EC:1.2.3.4, K1"),
+        ("{K1 & not(K2)}", 1, "K1"),
+        # Nothing is inferred from not(...) or row filters.
+        ("{not(K1)}", 0, ""),
+        ('{filter_contains(kegg_description, "nitrate")}', 0, ""),
+        ("K2 & not(K9)", 6, "K2"),
+        # A function call contributes all it contains, where it is true.
+        ("at_least(2, [K1, K9, K2])", 11, "K1, K2"),
+        ("at_least(3, [K1, K9, K2]) | EC:1.2.3.4", 9, "EC:1.2.3.4"),
+    ],
+)
+def test_abundance_counts_the_hits_that_made_the_rule_true(
+    tmp_path, rule, abundance, gene_ids
+):
+    compiled = sheet(rule)
+    hits = load(tmp_path, compiled, annotations=GENES, mapping=GENE_ABUNDANCES)
+    sample = pl.concat(hits.evaluate(compiled, "sample").values())
+    assert sample.select("sample_abundance", "gene_ids_present").row(0) == (
+        abundance,
+        gene_ids,
+    )
+
+
+@pytest.mark.parametrize(
+    "rule, mode, expected",
+    [
+        # K1's Hits (1 + 4), not scaled by the coverage.
+        ("K1 & K9", "subunits", (0.5, 5, "K1")),
+        ("K1, K9", "steps", (0.5, 5, "K1")),
+        # One step, false.
+        ("[K1 & K9]", "steps", (0.0, 0, "")),
+    ],
+)
+def test_a_coverage_rule_sums_the_hits_of_its_true_parts(
+    tmp_path, rule, mode, expected
+):
+    compiled = CompiledRules.from_rules(
+        rules=pl.DataFrame(
+            {
+                "name": ["r0"],
+                "rule": [rule],
+                "rule_options": [f'{{"coverage":"{mode}"}}'],
+                "group": ["G"],
+            }
+        ).lazy()
+    )
+    hits = load(tmp_path, compiled, annotations=GENES, mapping=GENE_ABUNDANCES)
+    sample = pl.concat(hits.evaluate(compiled, "sample").values())
+    assert (
+        sample.select(
+            "coverage_percentage", "sample_abundance", "gene_ids_present"
+        ).row(0)
+        == expected
+    )
