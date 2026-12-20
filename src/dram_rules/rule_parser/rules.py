@@ -53,8 +53,10 @@ COMPUTED_COLUMNS: dict[str, tuple[str, ...]] = {
     "dbcan_id_ec": ("dbcan_id", "dbcan_sub_ec"),
 }
 
-# Annotation columns that never hold rule identifiers, so they are not searched.
+# Annotation columns that never hold rule identifiers, so they are not searched,
+# and a `column@id` naming one is an error.
 NON_ID_ANNOTATION_COLUMNS = {
+    "query_id",
     "genome",
     "scaffold",
     "gene_number",
@@ -632,6 +634,10 @@ class RuleCompiler:
 
     def compile(self, expr: Expr) -> tuple[Expr, ValueKind]:
         match expr:
+            case Name(qualifier=column) if column in NON_ID_ANNOTATION_COLUMNS:
+                raise RuleError(
+                    f"{expr} can never match: {column} never holds Gene IDs"
+                )
             case Name():
                 return expr, ValueKind.PER_SAMPLE
             case Alias(value=name):

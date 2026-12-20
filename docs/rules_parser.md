@@ -280,6 +280,8 @@ uppercase: `FEGENIE_ID@MTRA`.
 A rule naming a column the annotations lack is left out, with a warning naming
 the column, as for a function reading a missing column. Inside `a | b`, only
 that part is left out.
+A column that never holds Gene IDs, such as `genome`, `query_id` or `rank`, is
+an error when the sheet loads: `rank@K00370` could never match.
 
 The position of `@` is significant: `Fe@MtrA` is a qualified gene identifier,
 while `@MtrA` is an alias reference.
