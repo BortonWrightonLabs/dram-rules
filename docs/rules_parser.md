@@ -286,6 +286,25 @@ an error when the sheet loads: `rank@K00370` could never match.
 The position of `@` is significant: `Fe@MtrA` is a qualified gene identifier,
 while `@MtrA` is an alias reference.
 
+Several columns are joined by `+`: `fegenie_id+iron_id@MtrA` counts MtrA hits
+in either column, and a gene with MtrA in both counts once. A listed column the
+annotations lack is skipped; lacking them all leaves the rule out, as above.
+
+A column before a bracketed group scopes every Gene ID inside it, aliases'
+Gene IDs included, so a whole rule or part of one can be a plain gene set:
+
+```text
+amg_genes@[K00370, K00371, K00374]
+fegenie_id+iron_id@[MtrA & MtrB] & K02588
+amg_genes@[@NitrateReduction]
+kegg_id@(K00370 | mydb_id@K00370)
+```
+
+A Gene ID with its own column keeps it, so in the last line `mydb_id@K00370`
+still counts hits in `mydb_id`. Columns read by function arguments, such as
+`filter_contains(kegg_id, ...)`, are not affected. In `gene_ids_present`, a
+scoped Gene ID is named with its columns: `FEGENIE_ID+IRON_ID@MTRA`.
+
 ## Expression Grammar
 
 ### Boolean Operators
