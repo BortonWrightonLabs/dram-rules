@@ -55,6 +55,7 @@ class Hits:
         sheets: Iterable[CompiledRules],
         *,
         fasta_column: str | None = None,
+        split_columns: dict[str, str] | None = None,
         trna: Path | None = None,
         mapping: Path | None = None,
     ) -> Hits:
@@ -62,6 +63,8 @@ class Hits:
         `fasta_column`, or when it isn't given the first of the default and its
         backups; `trna` is a tRNAscan file
         and `mapping` a mapping file of abundances per gene or per genome.
+        `split_columns` maps an annotation column to the separator between the
+        ids in its cells, for a column whose cells hold several.
         Raises FastaColumnError for annotations without the `fasta_column`
         named, and ValueError for annotations without a genome column, or a
         mapping file that matches neither genes nor genomes."""
@@ -81,6 +84,11 @@ class Hits:
             raise ValueError(
                 f"Annotations have none of the genome columns {candidates}"
             )
+        missing = sorted(set(split_columns or {}) - set(names))
+        if missing:
+            raise ValueError(
+                f"the annotations have no {', '.join(missing)} column to split"
+            )
         genes = genes.rename({column: "genome"}).with_columns(
             pl.col("genome").cast(pl.String)
         )
@@ -99,6 +107,7 @@ class Hits:
             group_col="genome",
             besthit_cols=list(ID_PARSERS),
             needed_features=needed,
+            split_columns=split_columns,
         )
         trna_rows = read_trna(trna) if trna else None
         if trna_rows is not None:

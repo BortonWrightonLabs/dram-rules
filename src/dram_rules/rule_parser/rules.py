@@ -1242,18 +1242,21 @@ def prepare_present_map_df(
     needed_features: set[str],
     additional_cols: list[str] | None = None,
     group_col: str | None = None,
+    split_columns: dict[str, str] | None = None,
 ):
     """Long table of (index cols, hit, additional cols): one row per gene and
     rule identifier it was annotated with, keeping only identifiers in
     `needed_features`. A `column@id` there keeps only `id`'s hits in that
     column (or computed column), matched to `column` regardless of case, as
-    `needed_features` are uppercase.
+    `needed_features` are uppercase. A column in `split_columns` holds ids
+    separated by its separator, in place of how `parse_ids` reads it.
 
     Each annotation column becomes its own lazy branch (split into ids, then
     exploded), so columns are processed in parallel and never multiply each
     other's rows. Everything is collected once at the end.
     """
     additional_cols = additional_cols or []
+    split_columns = split_columns or {}
     index_cols = [count_col, group_col] if group_col else [count_col]
     keep_cols = [*index_cols, *additional_cols]
     hit_col = "hit"
@@ -1274,7 +1277,15 @@ def prepare_present_map_df(
     def hits_from(name: str, *cols: str) -> pl.LazyFrame:
         """Explode each column's ids; with several columns, pair every id of one
         with every id of the next. `_column` is `name`, uppercase."""
-        out = lf.select(*keep_cols, *(parse_ids(col).alias(col) for col in cols))
+        out = lf.select(
+            *keep_cols,
+            *(
+                (split_on(split_columns[col]) if col in split_columns else parse_ids)(
+                    col
+                ).alias(col)
+                for col in cols
+            ),
+        )
         for col in cols:
             out = out.explode(col, empty_as_null=True)
         if len(cols) == 1:

@@ -266,7 +266,7 @@ instead of in every column:
 ```text
 fegenie_id@MtrA
 kegg_id@K00370 | mydb_id@K00370
-amg_genes@K00370
+amg_id@K00370
 dbcan_id_ec@GH5;3.2.1.4
 ```
 
@@ -294,9 +294,9 @@ A column before a bracketed group scopes every Gene ID inside it, aliases'
 Gene IDs included, so a whole rule or part of one can be a plain gene set:
 
 ```text
-amg_genes@[K00370, K00371, K00374]
+amg_id@[K00370, K00371, K00374]
 fegenie_id+iron_id@[MtrA & MtrB] & K02588
-amg_genes@[@NitrateReduction]
+amg_id@[@NitrateReduction]
 kegg_id@(K00370 | mydb_id@K00370)
 ```
 
@@ -304,6 +304,12 @@ A Gene ID with its own column keeps it, so in the last line `mydb_id@K00370`
 still counts hits in `mydb_id`. Columns read by function arguments, such as
 `filter_contains(kegg_id, ...)`, are not affected. In `gene_ids_present`, a
 scoped Gene ID is named with its columns: `FEGENIE_ID+IRON_ID@MTRA`.
+
+A column dram-rules doesn't know is read as one Gene ID per cell. When a
+column's cells hold several, such as a Hook's `amg_id` column holding
+`K00370;1.7.99.4`, name it and its separator with `--split_column amg_id=';'`
+(repeat the option for more columns), and `amg_id@K00370` matches it. Pick a
+separator no id in that column contains.
 
 ## Expression Grammar
 
