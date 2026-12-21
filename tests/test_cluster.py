@@ -7,10 +7,24 @@ from dram_rules.hits import Hits
 from dram_rules.rule_parser.rules import CompiledRules, RuleError
 
 
-def compile_rule(rule):
+def compile_rule(rule, **kwargs):
     return CompiledRules.from_rules(
-        rules=pl.DataFrame({"name": ["r"], "rule": [rule], "group": ["g"]}).lazy()
+        rules=pl.DataFrame({"name": ["r"], "rule": [rule], "group": ["g"]}).lazy(),
+        **kwargs,
     )
+
+
+def write_mapping(tmp_path, contigs):
+    """g1's genes, in order, with the abundances 1, 10, 100, ... in sample s1."""
+    names = [
+        f"g1_{c}_{i}"
+        for c, contig in enumerate(contigs)
+        for i, _ in enumerate(contig.split(), 1)
+    ]
+    path = tmp_path / "mapping.tsv"
+    lines = [f"{name}\t{10**i}" for i, name in enumerate(names)]
+    path.write_text("\n".join(["Geneid\ts1", *lines]) + "\n")
+    return path
 
 
 def write_annotations(tmp_path, genomes, drop=()):
@@ -98,10 +112,46 @@ def test_a_sample_without_a_gene_keeps_the_others_apart(tmp_path):
     assert dict(zip(df["sample"], df["present"])) == {"s1": True, "s2": False}
 
 
-def test_at_the_gene_level_a_cluster_is_one_gene(tmp_path):
-    contigs = ["A/B A B"]
-    df = evaluate(tmp_path, "cluster(3, (A, B))", contigs, "gene")
-    assert df["gene_count"].to_list() == [{"g1": 1, "g2": 0}]
+@pytest.mark.parametrize(
+    "rule, contigs, count, abundance",
+    [
+        ("cluster(2, (A, B))", ["A B", "A"], 2, 11),
+        ("cluster(3, (A, B))", ["A/B A B"], 3, 111),
+        ("cluster(2, (A, B))", ["A . B"], 0, 0),
+        ("cluster(contig, (A, B))", ["A . B", "A"], 2, 101),
+        ("cluster(2, (A, B)) & A", ["A B", "A"], 1, 1),
+        ("cluster(2, (A, B)) | C", ["A B", "C"], 3, 111),
+        ("not(cluster(2, (A, B)))", ["A B", "A"], 1, 100),
+        ('filter_contains(rank, "A") -> cluster(2, (A, B))', ["A B", "A"], 2, 11),
+        ('filter_contains(rank, "D") -> cluster(2, (A, B))', ["A B", "A"], 0, 0),
+    ],
+)
+def test_summarize_counts_the_genes_in_a_cluster(
+    tmp_path, rule, contigs, count, abundance
+):
+    mapping = write_mapping(tmp_path, contigs)
+    df = evaluate(tmp_path, rule, contigs, "gene", mapping=mapping)
+    assert df["gene_count"][0]["g1"] == count
+    assert df["abundance"][0]["s1"] == abundance
+
+
+def test_summarize_evaluates_a_genes_functions_other_arguments_per_genome(tmp_path):
+    functions = tmp_path / "functions.py"
+    functions.write_text(
+        """
+import polars as pl
+from dram_rules.rules_api import Genes, GeneSetGenes, PerSample, Rows, rule_function
+
+@rule_function
+def where(rows: Rows, needed: PerSample, genes: GeneSetGenes) -> Genes:
+    held = [s for s, n in zip(rows.samples, needed) if n]
+    return genes.genes.filter(pl.col(rows.sample_col).is_in(held))
+"""
+    )
+    compiled = compile_rule("where(C, (A, B))", function_files=[functions])
+    path = write_annotations(tmp_path, {"g1": ["A B", "C"], "g2": ["A B"]})
+    [df] = Hits.load(path, [compiled]).evaluate(compiled, "gene").values()
+    assert df["gene_count"].to_list() == [{"g1": 2, "g2": 0}]
 
 
 def test_cluster_is_left_out_without_gene_positions(tmp_path, caplog):
@@ -143,14 +193,7 @@ def test_cluster_mistakes_are_errors(tmp_path, rule, message):
     ],
 )
 def test_only_the_clustered_genes_count(tmp_path, rule, contigs, abundance, gene_ids):
-    names = [
-        f"g1_{c}_{i}"
-        for c, contig in enumerate(contigs)
-        for i, _ in enumerate(contig.split(), 1)
-    ]
-    mapping = tmp_path / "mapping.tsv"
-    lines = [f"{name}\t{10**i}" for i, name in enumerate(names)]
-    mapping.write_text("\n".join(["Geneid\ts1", *lines]) + "\n")
+    mapping = write_mapping(tmp_path, contigs)
     for level, column in [
         ("genome", "mean_sample_abundance"),
         ("sample", "sample_abundance"),
@@ -172,12 +215,7 @@ def first_gene(genes: GeneSetGenes) -> Genes:
 def evaluate_first_gene(tmp_path, result):
     functions = tmp_path / "functions.py"
     functions.write_text(FIRST_GENE.format(result=result))
-    compiled = CompiledRules.from_rules(
-        rules=pl.DataFrame(
-            {"name": ["r"], "rule": ["first_gene((A, B))"], "group": ["g"]}
-        ).lazy(),
-        function_files=[functions],
-    )
+    compiled = compile_rule("first_gene((A, B))", function_files=[functions])
     path = write_annotations(tmp_path, {"g1": ["A B"], "g2": ["."]})
     return pl.concat(Hits.load(path, [compiled]).evaluate(compiled, "genome").values())
 

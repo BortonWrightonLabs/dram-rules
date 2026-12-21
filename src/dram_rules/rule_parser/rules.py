@@ -1336,8 +1336,8 @@ class Evaluator:
         annotations: annotation rows, for functions that read rows (`Rows`).
         hits: one row per gene and Gene ID (`prepare_present_map_df`), with
             `sample_col`, for gene groups `{...}`.
-        group_genes: the genes satisfying each gene group, when already found
-            (as `Evaluator.group_genes` gives them); else found from `hits`.
+        held_genes: the genes of each part that `_gives_genes`, when already
+            found (as `Evaluator.held_genes` gives them); else found from `hits`.
     """
 
     def __init__(
@@ -1347,7 +1347,7 @@ class Evaluator:
         sample_col: str,
         annotations: pl.DataFrame | pl.LazyFrame | None,
         hits: pl.DataFrame | None = None,
-        group_genes: Callable[[GeneGroup], pl.DataFrame] | None = None,
+        held_genes: Callable[[Expr], pl.DataFrame] | None = None,
     ):
         self.samples = samples
         self.hits = hits
@@ -1368,8 +1368,7 @@ class Evaluator:
         # cache shared by the whole class, keeping every Evaluator (and its
         # annotations DataFrame) alive for the life of the process.
         self.evaluate = functools.cache(self._evaluate)
-        self.group_genes = group_genes or functools.cache(self._group_genes)
-        self.held_genes = functools.cache(self._held_genes)
+        self.held_genes = held_genes or functools.cache(self._held_genes)
 
     def _evaluate(self, expr: Expr) -> np.ndarray:
         """Per-sample value of a compiled rule: hit counts or True/False."""
@@ -1411,7 +1410,7 @@ class Evaluator:
         """The genes that made `expr`, which `_gives_genes`, hold: one row per
         gene, as `_group_genes` gives them."""
         if isinstance(expr, GeneGroup):
-            return self.group_genes(expr)
+            return self._group_genes(expr)
         return (
             self._summarize(expr)
             .group_by(self._gene_key)
@@ -1561,7 +1560,7 @@ class Evaluator:
     def gene_set_genes(self, expr: Steps) -> GeneSetGenes:
         """The genes holding each part, a gene group, of a gene set."""
         genes = pl.concat(
-            self.group_genes(p).rename({"_hits": "hits"}).with_columns(part=pl.lit(i))
+            self.held_genes(p).rename({"_hits": "hits"}).with_columns(part=pl.lit(i))
             for i, p in enumerate(expr.parts)
         )
         return GeneSetGenes(genes, tuple(str(p.part) for p in expr.parts))
@@ -2051,16 +2050,19 @@ def _evaluate_genes(
     any_of = {rn: ids for rn in names if (ids := _any_gene_id(rules[rn])) is not None}
     counts = _count_any_of(any_of, hits, genes, genomes, samples, sums)
     evaluated = {rn: [] for rn in names if rn not in any_of}
-    # Each gene group's genes found once for every genome: once per genome
-    # took minutes for a few hundred groups. Keyed by genome; None: no genes.
-    whole = Evaluator([], {}, "query_id", annotations, hits)
-    group_genes = {}
-    for group in {
-        n for rn in evaluated for n in walk(rules[rn]) if isinstance(n, GeneGroup)
-    }:
-        found = whole.group_genes(group)
-        group_genes[group] = found.partition_by("genome", as_dict=True)
-        group_genes[group][None] = found.clear()
+    # The genes of each part that gives them (a gene group, a `cluster`) found
+    # once for every genome: once per genome took minutes for a few hundred
+    # groups, and a gene on its own has no neighbours. Keyed by genome; None: no genes.
+    present_map = build_present_map(hits, "genome", compiled.needed_features, genomes)
+    whole = Evaluator(genomes, present_map, "genome", annotations, hits)
+    held_genes = {}
+    for rn in evaluated:
+        for part in walk(rules[rn]):
+            if _gives_genes(part) and part not in held_genes:
+                with _in_rule(rn):
+                    found = whole.held_genes(part)
+                held_genes[part] = found.partition_by("genome", as_dict=True)
+                held_genes[part][None] = found.clear()
     for genome in genomes if evaluated else ():
         genome_genes = genes_by_genome.get((genome,), genes.clear())
         gene_names = genome_genes["query_id"].to_list()
@@ -2080,8 +2082,8 @@ def _evaluate_genes(
             present_map,
             "query_id",
             annotations.filter(pl.col("genome") == genome),
-            group_genes=lambda group, genome=genome: group_genes[group].get(
-                (genome,), group_genes[group][None]
+            held_genes=lambda part, genome=genome: held_genes[part].get(
+                (genome,), held_genes[part][None]
             ),
         )
         for rn, genome_counts in evaluated.items():

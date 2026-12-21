@@ -134,7 +134,9 @@ The return hint decides where the function can be used in a rule:
 Return `Genes` when only some of the genes in the arguments are why the function
 holds, as `cluster` does. A rule's abundance and `gene_ids_present` then count
 only those genes. For a `PerSample` function they count every gene matching the
-Gene IDs in its arguments, and after `->` none.
+Gene IDs in its arguments, and after `->` none. In Summarize, a `Genes` function
+is called once with whole genomes as its samples, and holds for the genes it
+returns, while a `PerSample` function is called with each gene as a sample.
 
 Functions returning `RowFilter` must be named `filter_...`, and only those may
 be. This lets readers of a rule sheet see which calls select rows. A

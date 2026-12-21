@@ -31,7 +31,8 @@ mapping file or Sample Columns. Summarize (`dram-rules --summarize`) instead eva
 on its own and reports the Gene Count: the number of a genome's genes where the
 rule holds (and, with a mapping file, its Gene Abundance per sample over those
 genes). There, functions that read rows see only that gene's annotation
-row, and a gene set's parts count only when they are on that same gene.
+row, and a gene set's parts count only when they are on that same gene. `cluster`
+is the exception: it looks at the whole genome, and holds for the genes in a cluster.
 
 In the signatures below, `op` is a comparison: `>=`, `>`, `<=`, `<`, `==`, or
 `!=`. `col` is the name of an annotation column. Arguments with a default, such
@@ -126,8 +127,8 @@ cluster(3, (K00370 | K00371), n=3, mode=COUNTS)    three genes in a row, each wi
 - The reported Gene IDs and abundance cover only the clustered genes: those with
   a part, in any `width` genes that hold enough of them. Copies elsewhere in the
   genome don't count.
-- Summarize evaluates one gene at a time, so there `cluster` holds only for a
-  gene that has `n` parts by itself.
+- Summarize counts the genes in a cluster: `cluster(2, (A, B)) & C` counts the
+  genes that are in one and also have `C`.
 
 ### `tax(label, regex=false)`
 
