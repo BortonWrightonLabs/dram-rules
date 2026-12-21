@@ -355,6 +355,13 @@ class RuleFunction:
     needs_columns: tuple[str, ...] = ()
     returns_genes: bool = False  # the return hint is `Genes`
 
+    @property
+    def needs_evaluation_context(self) -> bool:
+        return self.rows_param is not None or any(
+            p.kind.is_expression and p.kind is not ArgKind.ROW_FILTER
+            for p in self.params
+        )
+
     def __call__(self, values: dict[str, Any]) -> Any:
         """Call the Python function with argument values by parameter name
         (a tuple for `*args`)."""
@@ -957,6 +964,20 @@ class CompiledRules:
     functions: FunctionRegistry = field(default_factory=lambda: default_functions)
     label_col: str = DEFAULT_LABEL_COLUMN  # the sheet's label column, as found
     group_col: str | None = None  # the sheet's Group column, as found
+
+    _filters: dict[str, Expr | None] = field(default_factory=dict, repr=False)
+
+    def row_filter(
+        self, alias: str, *, columns: Iterable[str] | None = None
+    ) -> pl.Expr:
+        """Build a Polars expression for an Alias named without its leading @.
+
+        Pass the available column names for the same pruning as a Rule Sheet.
+        If the filter as a whole is unavailable, raise RuleError.
+        """
+        from dram_rules.rule_parser.rules import row_filter
+
+        return row_filter(self, alias, columns)
 
     @property
     def reads_rows(self) -> bool:
