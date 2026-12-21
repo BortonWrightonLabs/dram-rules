@@ -30,7 +30,6 @@ def write_annotations(tmp_path, genomes, drop=()):
         for i, ko in enumerate(contig.split(), 1)
     ]
     path = tmp_path / "anno.tsv"
-    # Reversed: the order comes from gene_number, not from the file.
     pl.DataFrame(rows[::-1]).drop(drop).write_csv(path, separator="\t")
     return path
 
@@ -49,24 +48,27 @@ def evaluate(tmp_path, rule, contigs, level="genome", drop=(), **kwargs):
         ("cluster(3, (A, B, C))", ["C . . B A C"], True),
         ("cluster(3, (A, B, C))", ["A B . C"], False),
         ("cluster(4, (A, B, C))", ["A B . C"], True),
-        # Not across contigs, and a repeated part is one part.
         ("cluster(10, (A, B, C))", ["A B", "C"], False),
         ("cluster(10, (A, B, C))", ["A A B"], False),
         ("cluster(3, (A, B, C), n=2)", ["A . B"], True),
-        # COUNTS: genes with any of the parts, each once.
         ("cluster(3, A, n=3, mode=COUNTS)", ["A A . A"], False),
         ("cluster(4, A, n=3, mode=COUNTS)", ["A A . A"], True),
         ("cluster(3, (A, B), n=3, mode=COUNTS)", ["A/B A"], False),
-        # One gene can be several parts.
         ("cluster(1, (A, B))", ["A/B"], True),
-        # A part is tested on one gene.
         ("cluster(2, ((A | B), C))", ["B C"], True),
         ("cluster(2, ((A & B), C))", ["A/B C"], True),
         ("cluster(3, ((A & B), C))", ["A B C"], False),
         ("cluster(2, (kegg_id@a, B))", ["A B"], True),
         ("cluster(2, kegg_id@(A, B))", ["A B"], True),
         ("cluster(2, (pfam_id@A, B)) | A", ["A B"], True),
-        # Filtering genes out doesn't move the others closer.
+        ('cluster(2, {filter_contains(rank, "A")}, n=2, mode=COUNTS)', ["A B"], True),
+        (
+            'cluster(2, {filter_contains(rank, "A")}, n=2, mode=COUNTS)',
+            ["A . B"],
+            False,
+        ),
+        ('cluster(2, ({A & filter_contains(rank, "A")}, B))', ["A B"], True),
+        ('cluster(2, ({A & not(filter_contains(rank, "A"))}, B))', ["A B"], False),
         ('filter_contains(rank, "A") -> cluster(2, (A, B))', ["A . B"], False),
         ('filter_contains(rank, "D") -> cluster(3, (A, B))', ["A . B"], False),
         ("not(cluster(2, (A, B)))", ["A . B"], True),
@@ -107,6 +109,7 @@ def test_cluster_is_left_out_without_gene_positions(tmp_path, caplog):
         ("cluster(3, (A, at_least(1, (B, C))))", "can't be inside"),
         ("cluster(0, (A, B))", "width"),
         ("cluster(3, (A, B), n=3)", "n=3"),
+        ("cluster(3, (A, B), mode=COUNTS)", "COUNTS needs n"),
     ],
 )
 def test_cluster_mistakes_are_errors(tmp_path, rule, message):

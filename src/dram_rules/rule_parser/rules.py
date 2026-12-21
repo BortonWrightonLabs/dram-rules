@@ -652,6 +652,8 @@ class RuleCompiler:
                 bound, kind = self.bind(expr)
                 if kind is ValueKind.ROW_FILTER:
                     return bound
+            case BoundCall(kind=ValueKind.ROW_FILTER):
+                return expr
         raise RuleError(
             f"{expr} can't be inside {{...}}, which tests one gene: only Gene IDs"
             " and row filters (filter_...) can"

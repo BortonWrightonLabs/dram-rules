@@ -102,23 +102,27 @@ would accept genes scattered over the genome, such as for an operon:
 cluster(3, (K02588, K02586, K02591))           the three next to each other, in any order
 cluster(5, (K02588, K02586, K02591))           the same, with up to two other genes between
 cluster(10, (K00370, K00371, K00374), n=2)     any two of the three within 10 genes
-cluster(3, (K00370 | K00371), n=3, mode=COUNTS)    three genes in a row, each with either id
+cluster(3, (K00370 | K00371), n=3, mode=COUNTS)    three genes in a row, each with either Gene ID
 ```
 
 | Mode | What is counted among the `width` genes |
 | --- | --- |
 | `PRESENCE` (default) | The parts found. A part counts once, even when several genes have it. |
-| `COUNTS` | The genes with any of the parts. A gene counts once, even when it has several. |
+| `COUNTS` | The genes with any of the parts. A gene counts once, even when it has several. `n` must be given. |
 
 - Each part is tested on one gene, as in a [gene group](rules_parser.md#gene-groups):
-  `(A | B)` is a gene with either id, and `(A & B)` a gene with both. A
-  function call can't be a part.
+  `(A | B)` is a gene with either Gene ID, and `(A & B)` a gene with both. To
+  test a gene with a row filter, put it in braces:
+  `cluster(3, {filter_contains(rank, "A")}, n=3, mode=COUNTS)`.
 - Distance is counted in genes, not base pairs, from the `scaffold` and
   `gene_number` columns. After `->`, the genes the filters removed still count
   towards the distance.
 - Contigs are never joined, so a cluster cut by the end of a contig is missed.
   In a fragmented assembly, false can mean "not seen together" rather than
   "not together".
+- tRNAs have no `gene_number`, so they are never part of a cluster.
+- Once `cluster` holds, the reported Gene IDs and abundance cover every gene in
+  the genome with one of the set's Gene IDs, not only the clustered ones.
 - Summarize evaluates one gene at a time, so there `cluster` holds only for a
   gene that has `n` parts by itself.
 

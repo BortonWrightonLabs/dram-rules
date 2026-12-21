@@ -164,7 +164,7 @@ Each parameter's hint decides how the matching rule argument is read:
   `**kwargs` isn't supported.
 - At most one parameter may be hinted `Rows`. A function with a `Rows`
   parameter reads annotation rows; one without can't be used after `->`.
-- Gene identifiers inside `PerSample`, `GeneSet` and `GeneSetGenes` arguments are collected
+- Gene IDs inside `PerSample`, `GeneSet` and `GeneSetGenes` arguments are collected
   automatically, so the annotations are searched for them. Literal arguments,
   such as column names, are not.
 
@@ -183,7 +183,7 @@ The parts of a gene set, as in [Gene Sets](rule_functions.md#gene-sets):
 Which genes hold each part of a gene set, for a function that asks where the
 genes are, like the built-in
 [`cluster`](rule_functions.md#clusterwidth-genes-n0-modepresence). Each part is
-tested on one gene, as in `{...}`, so a part can't be a function call.
+tested on one gene, as in `{...}`; a row filter needs its own braces.
 
 | Member | Meaning |
 | --- | --- |

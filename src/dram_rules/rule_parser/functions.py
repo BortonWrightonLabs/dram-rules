@@ -83,22 +83,22 @@ def cluster(
 ) -> PerSample:
     """Some `width` genes in a row on one contig hold at least `n` of the set's
     parts (0: all of them). COUNTS: at least `n` of those genes hold any part."""
+    if mode == "COUNTS" and n == 0:
+        raise RuleError("cluster(): mode=COUNTS needs n, the number of genes")
     n = n or len(genes.labels)
     if width < 1:
         raise RuleError(f"cluster(): width must be at least 1 gene, got {width}")
     if n > (most := len(genes.labels) if mode == "PRESENCE" else width) or n < 0:
         raise RuleError(f"cluster(): n={n} can never hold; it must be 0 to {most}")
-    # A sample can hold several genomes, and at the gene level is one gene.
     contig = list(dict.fromkeys([rows.sample_col, "genome", "scaffold"]))
     gene = list(dict.fromkeys([rows.sample_col, "genome", "query_id"]))
-    # gene_number, not row order: a filter or a sample may have dropped genes between.
     position = pl.col("gene_number").cast(pl.Int64)
     counted = pl.col("part" if mode == "PRESENCE" else "gene_number")
     found = (
         rows.df.lazy()
         .select(*gene, "scaffold", position)
         .join(genes.genes.lazy(), on=gene)
-        .drop_nulls()  # a tRNA has no position
+        .drop_nulls()
         .sort(*contig, "gene_number")
         .rolling("gene_number", period=f"{width}i", group_by=contig)
         .agg(n=counted.n_unique())
