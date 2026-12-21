@@ -1115,10 +1115,12 @@ def _parse_rule_options(df: pl.DataFrame, label_col: str) -> dict[str, dict]:
     for name, raw in zip(rows[label_col], rows["rule_options"]):
         try:
             options[name] = json.loads(raw)
-        except json.JSONDecodeError as e:
+        except (json.JSONDecodeError, TypeError) as e:
             raise RuleError(
                 f"Invalid rule_options JSON for rule '{name}': {raw}"
             ) from e
+        if not isinstance(options[name], dict):
+            raise RuleError(f"rule_options for rule '{name}' must be a JSON object")
     return options
 
 
@@ -1203,9 +1205,12 @@ def load_rules(
 
     def rules_keyed_by(key_col: str) -> dict[str, Expr]:
         keyed = df.select(key_col, rules_col).drop_nulls(key_col)
-        return {
-            key: parsed.get(rule) for key, rule in zip(keyed[key_col], keyed[rules_col])
-        }
+        result = {}
+        for key, rule in keyed.iter_rows():
+            if rule is None:
+                raise RuleError(f"Alias '@{key}' needs a rule expression")
+            result[key] = parsed[rule]
+        return result
 
     return rules_keyed_by(alias_col), rules_keyed_by(label_col), df
 
