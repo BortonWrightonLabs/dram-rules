@@ -4,30 +4,11 @@ dram-rules would."""
 import polars as pl
 import pytest
 
-from dram_rules.rules_api import id_columns, match_key, parse_ids
-
-
-@pytest.mark.parametrize(
-    "column, cell, expected",
-    [
-        ("dbcan_id", "GH31_1", ["GH31_1", "GH31"]),
-        ("kegg_id", "K00001/K00002", ["K00001", "K00002"]),
-        ("ko_id", "K00001,", ["K00001"]),
-        ("pfam_hits", "Pkinase [PF00069.28]", ["PF00069"]),
-        ("kegg_EC", "EC:1.1.1.1; EC:3.1.1.6", ["EC:1.1.1.1", "EC:3.1.1.6"]),
-    ],
-)
-def test_parse_ids_reads_a_cell(column, cell, expected):
-    annotations = pl.DataFrame({column: [cell]})
-    assert annotations.select(parse_ids(column)).item().to_list() == expected
+from dram_rules.rules_api import ID_PARSERS, id_columns, match_key, parse_ids
 
 
 @pytest.mark.parametrize("cell", [None, ""])
-@pytest.mark.parametrize(
-    # One column per kind of parser: whole cell, split, regex, suffix, unknown.
-    "column",
-    ["camper_id", "kegg_id", "dbcan_id", "tcdb_id", "pfam_id", "x_acc", "x_EC", "x"],
-)
+@pytest.mark.parametrize("column", [*ID_PARSERS, "x_acc", "x_EC", "x"])
 def test_parse_ids_gives_an_empty_list_for_an_empty_cell(column, cell):
     annotations = pl.DataFrame({column: [cell]}, schema={column: pl.String})
     assert annotations.select(parse_ids(column)).to_series().to_list() == [[]]

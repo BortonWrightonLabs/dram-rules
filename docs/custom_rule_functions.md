@@ -261,9 +261,9 @@ columns itself. `dram_rules.rules_api` has three functions for this:
 
 | Function | Gives |
 | --- | --- |
-| `id_columns(columns)` | The names among `columns` that dram-rules searches for Gene IDs: all but those known never to hold any, such as `scaffold`, and Sample Columns. It can't tell which column names the genome, so drop that one yourself. |
+| `id_columns(columns)` | The names among `columns` that dram-rules searches for Gene IDs: all but those known never to hold any, such as `scaffold`, and Sample Columns. The genome column is left out only when it is named `genome`, so drop `input_fasta` or the like yourself. |
 | `parse_ids(col)` | A Polars expression turning column `col` into a list of Gene IDs, e.g. `kegg_id` `K00001/K00002` into `["K00001", "K00002"]`, and `dbcan_id` `GH31_1` into `["GH31_1", "GH31"]`. An empty cell gives an empty list. |
-| `match_key(ids)` | A Polars expression giving each id's key. Two ids match when their keys are equal: letter case and the `EC:` prefix don't matter. |
+| `match_key(ids)` | A Polars expression giving each id's key. Two ids match when their keys are equal: letter case and the `EC:` prefix don't matter. It takes ids, not lists: explode `parse_ids`' lists first, as below, or use `parse_ids(col).list.eval(match_key(pl.element()))`. |
 
 Compare ids by `match_key` on both sides, never directly: annotations can write
 `EC:1.3.1.57` where your list has `1.3.1.57`.

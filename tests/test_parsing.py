@@ -96,6 +96,9 @@ def test_dbcan_sub_ec_parsing():
             ["PF00069", "PF07714"],
         ),
         ("pfam_id", "PF00001.23", ["PF00001"]),
+        ("kegg_id", "K00001/K00002", ["K00001", "K00002"]),
+        # A trailing separator doesn't give an empty id.
+        ("ko_id", "K00001,", ["K00001"]),
         # CAZy ECs written either "(EC x)" or "EC:x".
         (
             "cazy_hits",

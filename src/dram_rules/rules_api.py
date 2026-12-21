@@ -684,7 +684,7 @@ def match_key(ids: pl.Expr) -> pl.Expr:
 def id_columns(columns: Iterable[str]) -> list[str]:
     """The annotation columns Refine searches for Gene IDs: all but those known
     never to hold any, such as positions and Sample Columns. The genome column
-    can have any name, so it isn't left out."""
+    is left out only when it is named `genome`."""
     return [
         col
         for col in columns
