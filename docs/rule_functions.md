@@ -8,6 +8,9 @@ own, see [Writing Custom Rule Functions](custom_rule_functions.md).
 ## Calling built-ins from Python
 
 Import any built-in by its Rule Sheet name from `dram_rules.rules_api`.
+If you previously imported from `dram_rules.rule_parser.functions`, switch
+to `dram_rules.rules_api`. The internal module has been removed.
+
 For example, `at_least(2, (A, B))` takes a `GeneSet` with one row per genome
 and one column per part. The result is a NumPy array in the same genome order.
 

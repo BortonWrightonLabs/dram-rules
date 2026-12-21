@@ -6,11 +6,10 @@ import polars as pl
 import pytest
 
 from dram_rules import rules_api
-from dram_rules.rule_parser import functions
 
 
 @pytest.mark.parametrize(
-    "first", ["dram_rules.rules_api", "dram_rules.rule_parser.functions"]
+    "first", ["dram_rules.rules_api", "dram_rules.rule_parser.rules"]
 )
 def test_registered_builtins_are_public_in_either_import_order(first):
     subprocess.run(
@@ -21,6 +20,7 @@ def test_registered_builtins_are_public_in_either_import_order(first):
 import sys
 import {first}
 from dram_rules import rules_api as api
+from dram_rules.rule_parser.rules import CompiledRules
 from dram_rules.rules_api import cluster, Rows, GeneSetGenes, parse_ids
 
 assert "panel" not in sys.modules
@@ -35,7 +35,6 @@ for entry in api.default_functions:
 
 
 def test_direct_call_matches_rule_sheet(tmp_path, evaluate_annotations):
-    assert functions.at_least is rules_api.at_least
     sheet = tmp_path / "rules.tsv"
     sheet.write_text("name\trule\nBoth\tat_least(2, (A, B))\n")
     rows = pl.DataFrame(
