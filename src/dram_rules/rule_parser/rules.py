@@ -6,7 +6,7 @@ import json
 import logging
 import operator
 import re
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, ClassVar, Literal
@@ -898,6 +898,38 @@ class CompiledRules:
     functions: FunctionRegistry = field(default_factory=builtin_functions)
     label_col: str = DEFAULT_LABEL_COLUMN  # the sheet's label column, as found
     group_col: str | None = None  # the sheet's Group column, as found
+    _filters: dict[str, Expr | None] = field(default_factory=dict, repr=False)
+
+    def row_filter(
+        self, alias: str, *, columns: Iterable[str] | None = None
+    ) -> pl.Expr:
+        """Build a Polars expression for an Alias named without its leading @.
+
+        Pass the available column names for the same pruning as a Rule Sheet.
+        If the filter as a whole is unavailable, raise RuleError.
+        """
+        if alias not in self._filters:
+            raise RuleError(f"Undefined alias: @{alias}")
+        expr = self._filters[alias]
+        if expr is None:
+            raise RuleError(f"Alias '@{alias}' is not a row filter")
+        if columns is not None:
+            expr, missing = prune(expr, set(columns))
+            if expr is None:
+                raise RuleError(
+                    f"Alias '@{alias}' requires missing columns: {', '.join(sorted(missing))}"
+                )
+        for node in walk(expr):
+            if isinstance(node, BoundCall):
+                fn = node.function
+                if fn.rows_param or any(
+                    p.kind.is_expression and p.kind is not ArgKind.ROW_FILTER
+                    for p in fn.params
+                ):
+                    raise RuleError(
+                        f"Alias '@{alias}' needs sheet evaluation for {fn.name}()"
+                    )
+        return Evaluator([], {}, "genome", None).row_filter(expr)
 
     @property
     def reads_rows(self) -> bool:
@@ -963,11 +995,13 @@ class CompiledRules:
             **kwargs,
         )
         compiler = RuleCompiler(functions)
+        filters = {}
 
         # Check each alias on its own, so errors in unused aliases are found too.
         for name, expr in definitions.items():
             try:
-                compiler.compile(expand_macros(expr, definitions))
+                compiled, kind = compiler.compile(expand_macros(expr, definitions))
+                filters[name] = compiled if kind is ValueKind.ROW_FILTER else None
             except RuleError as e:
                 raise RuleError(f"Alias '@{name}': {e}") from None
 
@@ -1014,6 +1048,7 @@ class CompiledRules:
             df=df,
             rule_options=rule_options,
             functions=functions,
+            _filters=filters,
             label_col=label_col,
             group_col=group_col,
         )
@@ -1264,6 +1299,17 @@ def prepare_present_map_df(
         for col in id_columns(columns)
         if col not in hit_cols and col not in keep_cols
     ]
+    if not hit_cols:
+        return (
+            df.lazy()
+            .select(
+                *index_cols,
+                pl.lit(None, dtype=pl.String).alias(hit_col),
+                *additional_cols,
+            )
+            .limit(0)
+            .collect()
+        )
 
     # A user's parser needn't know that a column of numeric ids loads as numbers.
     lf = df.lazy().with_columns(
@@ -1386,7 +1432,7 @@ class Evaluator:
         self.columns = (
             set(annotations.collect_schema().names())
             if annotations is not None
-            else set()
+            else None
         )
         self.sample_col = sample_col
         self._no_hits = np.zeros(len(samples))
@@ -1653,7 +1699,7 @@ class Evaluator:
             case ArgKind.ROW_FILTER:
                 return self.row_filter(value)
             case ArgKind.COLUMN:
-                if value not in self.columns:
+                if self.columns is not None and value not in self.columns:
                     # Unreachable through evaluate(), which prunes rules first.
                     raise RuleError(
                         f"Missing column '{value}' for {call.function.name}():"

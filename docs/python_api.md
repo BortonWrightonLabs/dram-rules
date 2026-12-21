@@ -77,3 +77,42 @@ requirements, missing-column warnings and Coverage restrictions apply as in Refi
 | `value_cols` | Each Group's value column, one of `present`, `coverage_percentage` or `gene_count`. |
 | `abundance` | The abundance column name, or `None`. At gene level the column holds a struct by sample. |
 | `genes` | Contributing genes from gene-finding functions at genome or sample level when available, otherwise `None`. |
+
+## Use a named row filter before loading Hits
+
+Give a helper row an Alias and leave its name blank. A script can use that
+Alias directly, even when no named Rule uses it. The example below applies
+the same filter to a frame and in a Rule.
+
+```pycon
+>>> import polars as pl
+>>> from dram_rules.rules_api import CompiledRules
+>>> filters = pl.DataFrame(
+...     {
+...         "name": [None, "Has a passing row"],
+...         "alias": ["passes", None],
+...         "rule": ["filter_compare(score, >=, 2)", "@passes -> count_rows(>=, 1)"],
+...         "group": [None, "Checks"],
+...     }
+... )
+>>> sheet = CompiledRules.from_rules(rules=filters)
+>>> rows = pl.DataFrame({"score": [1, 2, None]})
+>>> keep = sheet.row_filter("passes", columns=rows.columns)
+>>> rows.filter(keep)["score"].to_list()
+[2]
+>>> rows.with_columns(passes=keep)["passes"].to_list()
+[False, True, False]
+
+```
+
+Pass the Alias name without `@`. Nested Aliases and custom row filters work.
+Unknown names, non-filter Aliases and functions needing evaluated arguments
+or annotation rows raise `RuleError`. Each filter call treats a null result
+as false before `not(...)` is applied.
+
+Supply `columns` to check the filter's column arguments and any columns
+declared with `needs_columns`. As in a Rule Sheet, `|` can discard a branch
+that lacks an input. If the entire filter is unavailable, `row_filter` raises
+`RuleError` listing the missing columns, even under negation. Sheet evaluation
+warns and omits the affected Rule. Without `columns`, all branches remain
+and Polars reports missing referenced columns when resolving the expression.
