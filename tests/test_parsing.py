@@ -367,10 +367,6 @@ def test_custom_accession_columns():
     assert annotations["custom_hmm_acc"][0] == "PF00001.23"
 
 
-def rule_sheet(rule: str) -> pl.LazyFrame:
-    return pl.DataFrame({"name": ["r"], "rule": [rule], "group": ["g"]}).lazy()
-
-
 @pytest.mark.parametrize(
     "rule",
     [
@@ -379,11 +375,12 @@ def rule_sheet(rule: str) -> pl.LazyFrame:
         "kegg_id@[K1, K2]",
         "K1 & [K2 | K3]",
         "(K1 | K2]",
+        "A | B & [C | D]",  # also ambiguous, which the parser meets first
     ],
 )
 def test_square_brackets_are_rejected_naming_parentheses(rule):
     with pytest.raises(RuleError, match=r"Use parentheses `\(\.\.\.\)`") as error:
-        CompiledRules.from_rules(rules=rule_sheet(rule))
+        compile_text(rule)
     assert rule in str(error.value)
 
 
@@ -408,13 +405,18 @@ def test_an_alias_can_hold_a_gene_set():
 
 def test_square_brackets_in_quoted_text_are_allowed():
     rule = 'filter_contains(kegg_description, "[EC:1.8.98.6]") -> count_rows(>=, 1)'
-    CompiledRules.from_rules(rules=rule_sheet(rule))
+    compile_text(rule)
 
 
 @pytest.mark.parametrize("rule", ["(K12345", "K12345)", "at_least(1, (K1, K2)"])
 def test_mismatched_parentheses(rule):
     with pytest.raises(RuleError, match="mismatched parentheses"):
-        CompiledRules.from_rules(rules=rule_sheet(rule))
+        compile_text(rule)
+
+
+def test_parentheses_in_quoted_text_are_not_mismatched():
+    with pytest.raises(RuleError, match="ambiguous use"):
+        compile_text('tax("a (b") & A | B')
 
 
 def test_alias_only_rules_preserve_nulls():

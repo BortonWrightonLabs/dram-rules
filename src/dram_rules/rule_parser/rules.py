@@ -5,6 +5,7 @@ import functools
 import json
 import logging
 import operator
+import re
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -12,7 +13,7 @@ from typing import Any, ClassVar, Literal
 
 import numpy as np
 import polars as pl
-from lark import Lark, LarkError, Transformer, UnexpectedCharacters
+from lark import Lark, LarkError, Transformer
 
 from dram_rules.definitions import (
     BACKUP_ALIAS_COLUMNS,
@@ -649,11 +650,13 @@ def _parse_rule_expr(parser: Lark, expr_str: str) -> Expr:
     except RuleError as e:  # raised by ASTTransformer while parsing
         raise RuleError(f"{e} in rule: {expr_str}") from None
     except LarkError as e:
-        if isinstance(e, UnexpectedCharacters) and e.char in "[]":
+        # Brackets and parentheses inside quotes or backticks are text, not syntax.
+        syntax = re.sub(r'"(?:[^"\\]|\\.)*"|`(?:[^`\\]|\\.)*`', "", expr_str)
+        if "[" in syntax or "]" in syntax:
             raise RuleError(
                 f"Square brackets `[...]` are not rule syntax. Use parentheses `(...)` instead, as in `at_least(2, (A, B, C))` or `(A | B) & C`: {expr_str}"
             ) from e
-        if expr_str.count("(") != expr_str.count(")"):
+        if syntax.count("(") != syntax.count(")"):
             raise RuleError(
                 f"Possible mismatched parentheses in rule expression: {expr_str}"
             ) from e
