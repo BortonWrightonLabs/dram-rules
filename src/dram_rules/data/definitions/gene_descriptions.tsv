@@ -690,3 +690,22 @@ EC:4.1.3.25	(S)-citramalyl-CoA lyase [EC:4.1.3.25]
 EC:4.2.1.148	2-methylfumaryl-CoA hydratase [EC:4.2.1.148]
 EC:5.4.1.3	2-methylfumaryl-CoA isomerase [EC:5.4.1.3]
 EC:4.2.1.153	3-methylfumaryl-CoA hydratase [EC:4.2.1.153]
+FeoB_Gate	fegenie db:Iron acquisition - iron transport; FeoB
+DFE_0464	fegenie db:Iron reduction; DFE_0461-0465
+DFE_0465	fegenie db:Iron reduction; DFE_0461-0465
+Sid_AcsB_Achromobactin_siderophore_synthesis_Dickeya_chrysanthemi_AAL14564.1	fegenie db:AcsB-family-siderophore-synthesis
+Sid_AcsF_Achromobactin_siderophore_synthesis_Pseudomonas_syringae_EPF66771.1	fegenie db:AcsF-family-siderophore-synthesis
+Sid_MbtC_Mycobactin_biosynthesis_Mycobacterium_tuberculosis_NP_216898.1	fegenie db:MbtC-family-siderophore-synthesis
+Sid_MbtD_Mycobactin_biosynthesis_Mycobacterium_tuberculosis_NP_216897.1	fegenie db:MbtD-family-siderophore-synthesis
+Sid_MbtG_Mycobactin_biosynthesis_Mycobacterium_tuberculosis_NP_216894.1	fegenie db:MbtG-family-siderophore-synthesis
+Sid_MbtH_Mycobactin_biosynthesis_Mycobacterium_tuberculosis_NP_216893.1	fegenie db:MbtH-family-siderophore-synthesis
+Sid_MbtI_Mycobactin_biosynthesis_Mycobacterium_tuberculosis_NC_000962.3	fegenie db:MbtI-family-siderophore-synthesis
+Sid_MbtJ_Mycobactin_biosynthesis_Mycobacterium_tuberculosis_YP_177876.1	fegenie db:MbtJ-family-siderophore-synthesis
+Sid_RhbE_Rhizobactin_siderophore_biosynthesis_Rhizobium_meliloti_Q9Z3Q8	fegenie db:RhbE-family-siderophore-synthesis
+Sid_VibD_Vibriobactin_siderophore_biosynthesis_Vibrio_cholerae_AAD48884.1	fegenie db:VibD-family-siderophore-synthesis
+Sid_ViuB_Vibriobactin_siderophore_transport_utilization_protein_Vibrio_cholerae_A5F660	fegenie db:ViuB-family-siderophore-transport
+Sid_FpvI_regulator_PA2387_Paeruginosa_PAO1_180620	fegenie db:FpvI-family-siderophore-regulation
+Sid_PchR_pyochelin_regulator_Pseudomonas_aeruginosa_PA4227_180623	fegenie db:PchR-family-siderophore-regulation
+Sid_PvdS_regulator_Paeruginosa_PA2426_180620	fegenie db:PvdS-family-siderophore-regulation
+Sid_YqjI_regulator_for_YqjH_P64588_Escherichia_coli_180606	fegenie db:YqjI-family-iron-reductase-regulation
+Transferrin_TbpB_binding_protein_Haemophilus_influenzae_P44971	fegenie db:TbpB-family-transferrin-binding
