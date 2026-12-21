@@ -91,3 +91,20 @@ def test_replace_or_disable_common_aliases(tmp_path):
 def test_missing_sheet_is_a_rule_error():
     with pytest.raises(RuleError, match="exactly one"):
         CompiledRules.from_rules()
+
+
+def test_alias_without_an_expression_names_the_alias():
+    rules = pl.DataFrame(
+        {"name": [None], "alias": ["blank"], "rule": ["  "], "group": [None]}
+    )
+    with pytest.raises(RuleError, match="@blank.*expression"):
+        CompiledRules.from_rules(rules=rules)
+
+
+@pytest.mark.parametrize("options", ["null", "[]", 5])
+def test_invalid_rule_options_name_the_rule(options):
+    rules = pl.DataFrame(
+        {"name": ["example"], "group": ["g"], "rule_options": [options]}
+    )
+    with pytest.raises(RuleError, match="rule_options.*example"):
+        CompiledRules.from_rules(rules=rules)

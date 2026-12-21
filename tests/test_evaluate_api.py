@@ -5,6 +5,15 @@ from polars.testing import assert_frame_equal
 from dram_rules.rules_api import CompiledRules, Hits, RuleResults
 
 
+def test_sheet_types_are_public_exports():
+    from dram_rules import rules_api
+
+    for cls in (CompiledRules, Hits, RuleResults):
+        assert cls.__name__ in rules_api.__all__
+        assert getattr(rules_api, cls.__name__) is cls
+    assert not hasattr(rules_api, "NotAnExport")
+
+
 def test_evaluate_polars_without_files(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     sheet = CompiledRules.from_rules(
