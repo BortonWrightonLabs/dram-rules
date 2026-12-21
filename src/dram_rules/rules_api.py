@@ -7,7 +7,8 @@ how each rule argument is read and what the function may be used for. See
 docs/custom_rule_functions.md for a guide, and docs/rules_parser.md for the rule language.
 
 ``parse_ids``, ``match_key`` and ``id_columns`` read Gene IDs from annotations
-without a rule, such as in a DRAM Hook.
+without a rule, such as in a DRAM Hook; ``split_on`` and ``find_all`` build a
+parser for a column ``parse_ids`` doesn't know.
 
 Example::
 
@@ -53,10 +54,12 @@ __all__ = [
     "RuleFunctionError",
     "ValueKind",
     "default_functions",
+    "find_all",
     "id_columns",
     "match_key",
     "parse_ids",
     "rule_function",
+    "split_on",
 ]
 
 # An EC number, partial ("3.2.1.-") or preliminary ("4.2.2.n1") included.
@@ -659,15 +662,23 @@ SUFFIX_PARSERS = {"_acc": without_version, "_EC": find_all(EC_NUMBER)}
 DEFAULT_PARSER = whole_cell
 
 
-def parse_ids(col: str) -> pl.Expr:
+def parse_ids(col: str, parser: Callable[[str], pl.Expr] | None = None) -> pl.Expr:
     """Expression turning annotation column `col` into a list of the Gene IDs in
-    each cell, read as Refine reads them. An empty cell gives an empty list.
+    each cell, read as Refine reads them, or by `parser` when given. An empty
+    cell gives an empty list.
+
+    A parser takes a column name and returns an expression giving a list of ids
+    per cell, such as `split_on(";")`. It needn't handle empty cells.
 
     Ids keep the annotations' spelling: compare them to other ids by `match_key`.
     """
-    parser = ID_PARSERS.get(col) or next(
-        (p for suffix, p in SUFFIX_PARSERS.items() if col.endswith(suffix)),
-        DEFAULT_PARSER,
+    parser = (
+        parser
+        or ID_PARSERS.get(col)
+        or next(
+            (p for suffix, p in SUFFIX_PARSERS.items() if col.endswith(suffix)),
+            DEFAULT_PARSER,
+        )
     )
     ids = parser(col).list.eval(pl.element().filter(pl.element() != ""))
     return ids.fill_null(pl.lit([], dtype=pl.List(pl.String)))

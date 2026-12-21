@@ -294,8 +294,58 @@ matches = gene_ids.join(wanted, on=match_key(pl.col("id")), how="semi")
 
 A column dram-rules doesn't know is read as one Gene ID per cell. That includes
 DRAM's `<database>_ids` columns, which list every hit and not only the best: to
-use those, split them yourself, or with `--split_column` when running
+use those, give `parse_ids` a parser, or `--split_column` when running
 `dram-rules`.
+
+### Writing a Parser
+
+`parse_ids(col, parser)` reads a column with your own parser. A parser is a
+function that takes a column name and returns a Polars expression giving a list
+of ids for each cell. Two functions in `dram_rules.rules_api` build the common
+ones:
+
+| Function | For cells like | Ids |
+| --- | --- | --- |
+| `split_on(";")` | `VOG00001; VOG00002` | `VOG00001`, `VOG00002`: the parts between separators, without the spaces around them |
+| `find_all(r"MY\d+")` | `kinase [MY12.3]` | `MY12`: every match of the regular expression. Capture groups are ignored |
+
+For anything else, write the function yourself:
+
+```python
+import polars as pl
+
+from dram_rules.rules_api import find_all, parse_ids, split_on
+
+
+def accession_and_family(col):
+    """ "FAM7.2|a protein" -> ["FAM7.2", "FAM7"]"""
+    accession = pl.col(col).str.split("|").list.first()
+    return pl.concat_list(accession, accession.str.replace(r"\.\d+$", ""))
+
+
+annotations = pl.DataFrame(
+    {
+        "vogdb_ids": ["VOG00001; VOG00002", None],
+        "mydb_hits": ["kinase [MY12.3]", ""],
+        "famdb_id": ["FAM7.2|a protein", None],
+    }
+)
+gene_ids = annotations.select(
+    parse_ids("vogdb_ids", split_on(";")),
+    parse_ids("mydb_hits", find_all(r"MY\d+")),
+    parse_ids("famdb_id", accession_and_family),
+)
+```
+
+- Always call your parser through `parse_ids`: it drops empty ids and turns an
+  empty cell into an empty list, so your parser needn't.
+- Leave letter case and `EC:` alone: `match_key` handles both.
+- To let a rule naming a family match its members, give the family's id as well
+  as the member's, as above.
+
+This changes only what your script reads. Refine reads a column with separators
+through `--split_column`; for any other format, have a Hook write the ids to a
+column of their own, one per cell or with a separator.
 
 ## Security
 

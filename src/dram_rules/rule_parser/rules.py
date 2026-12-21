@@ -1215,8 +1215,8 @@ def prepare_present_map_df(
         out = lf.select(
             *keep_cols,
             *(
-                (split_on(split_columns[col]) if col in split_columns else parse_ids)(
-                    col
+                parse_ids(
+                    col, split_on(split_columns[col]) if col in split_columns else None
                 ).alias(col)
                 for col in cols
             ),
