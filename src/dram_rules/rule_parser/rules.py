@@ -9,7 +9,7 @@ import re
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Any, ClassVar, Literal
+from typing import Any, ClassVar
 
 import numpy as np
 import polars as pl
@@ -30,6 +30,7 @@ from dram_rules.rules_api import (
     NON_ID_ANNOTATION_COLUMNS,
     ArgKind,
     CompiledRules,
+    EvaluationLevel,
     FunctionRegistry,
     GeneSet,
     GeneSetGenes,
@@ -38,6 +39,7 @@ from dram_rules.rules_api import (
     Rows,
     RuleError,
     RuleFunction,
+    RuleResults,
     ValueKind,
     id_columns,
     match_key,
@@ -75,7 +77,6 @@ _REMOVED_FUNCTIONS = {
     "column_sum_values": "use sum_column(col, op, value), e.g. sum_column(col, >=, 10)",
 }
 
-EvaluationLevel = Literal["gene", "genome", "sample"]
 EVALUATION_LEVELS = ("gene", "genome", "sample")
 
 
@@ -1761,37 +1762,6 @@ def _available_rules(compiled: CompiledRules, columns: set[str]) -> dict[str, Ex
             ", ".join(names),
         )
     return available
-
-
-@dataclass(frozen=True, eq=False)
-class RuleResults(Mapping[str, pl.DataFrame]):
-    """A sheet's rules evaluated at one Evaluation Level: one frame per Group,
-    keyed by the Group's value, in sheet order. It names the frames' columns,
-    so readers don't need to look for them."""
-
-    groups: dict[str, pl.DataFrame]
-    label: str  # the column of the rules' labels
-    # The columns describing each rule, the same for every genome or sample:
-    # the label, the Group and any additional columns asked for.
-    rule_cols: tuple[str, ...]
-    # Per Group: its Presence ("present") or Coverage ("coverage_percentage")
-    # column; "gene_count" at the gene level.
-    value_cols: dict[str, str]
-    # sample_abundance, mean_sample_abundance, or the gene level's abundance
-    # struct; None without abundances.
-    abundance: str | None = None
-    # Genome and sample levels: the genes that made each rule hold, for its calls
-    # of functions returning `Genes`; None when no rule has one.
-    genes: pl.DataFrame | None = None
-
-    def __getitem__(self, group: str) -> pl.DataFrame:
-        return self.groups[group]
-
-    def __iter__(self) -> Iterator[str]:
-        return iter(self.groups)
-
-    def __len__(self) -> int:
-        return len(self.groups)
 
 
 def evaluate(

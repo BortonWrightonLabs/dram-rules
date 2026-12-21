@@ -8,7 +8,7 @@ from dataclasses import dataclass
 import polars as pl
 
 from dram_rules.definitions import TAXONOMY_RANKS_REGEX, TIER_COLUMN
-from dram_rules.rule_parser.rules import RuleResults
+from dram_rules.rules_api import RuleResults
 
 # The colour option drawing each Group's Presence or Coverage.
 PRESENCE = "presence/coverage"

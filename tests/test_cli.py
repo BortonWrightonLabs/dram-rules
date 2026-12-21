@@ -273,8 +273,8 @@ def test_gene_id_labelled_sheet_keeps_its_label_column(tmp_path):
     wide = pl.read_csv(out / "df_genome.tsv", separator="\t")
     assert set(wide["gene_id"]) == {"Mcr", "Cyc2"}
 
-    from dram_rules.hits import Hits
     from dram_rules.make_product import load_sheet, visualize
+    from dram_rules.rules_api import Hits
 
     compiled = load_sheet(tmp_path / "rules.tsv", None, ())
     hits = Hits.load(tmp_path / "anno.tsv", [compiled])
@@ -303,6 +303,23 @@ def test_common_aliases_reach_a_sheet_not_labelled_name(tmp_path):
     rules = "label\tgroup\trule\nMcr\tG1\t@mcr\n"
     out = run(tmp_path, "-c", str(tmp_path / "mine_common.tsv"), rules=rules)
     assert value(read(out, "genome"), "present", label="Mcr", genome="bin2") is True
+
+
+def test_python_and_cli_agree_on_presence_and_abundance(tmp_path):
+    from dram_rules.rules_api import CompiledRules, Hits
+
+    out = run(tmp_path)
+    sheet = CompiledRules.from_rules(
+        tmp_path / "rules.tsv", common_rules_path=tmp_path / "common.tsv"
+    )
+    rows = pl.read_csv(tmp_path / "anno.tsv", separator="\t")
+    hits = Hits.load(rows, [sheet], mapping=tmp_path / "mapping.tsv")
+    for level in ("genome", "sample"):
+        result = hits.evaluate(sheet, level)
+        columns = [result.label, level, "present", result.abundance]
+        actual = result["G1"].select(columns).sort(columns[:2])
+        expected = read(out, level).select(columns).sort(columns[:2])
+        assert actual.equals(expected)
 
 
 # Labelled, aliased and grouped by columns the lookup doesn't know.
@@ -533,8 +550,8 @@ def test_sheet_is_skipped_when_include_when_drops_every_rule(tmp_path, completen
 
 
 def test_trna_rows_leave_meta_and_taxonomy_alone(tmp_path):
-    from dram_rules.hits import Hits
     from dram_rules.make_product import load_sheet, visualize
+    from dram_rules.rules_api import Hits
 
     (tmp_path / "anno.tsv").write_text(
         "query_id\tinput_fasta\tkegg_id\ttaxonomy\tCompleteness\n"
@@ -744,8 +761,8 @@ def test_a_tier_that_is_not_one_uppercase_letter_names_the_rule(tmp_path, tier):
 
 def test_rule_tiers_show_in_the_heatmap_hover(tmp_path):
     from dram_rules.apps.heatmap import Dashboard
-    from dram_rules.hits import Hits
     from dram_rules.make_product import load_sheet, visualize
+    from dram_rules.rules_api import Hits
 
     (tmp_path / "anno.tsv").write_text(ANNOTATIONS)
     (tmp_path / "rules.tsv").write_text(TIERED_RULES)

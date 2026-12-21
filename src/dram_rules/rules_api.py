@@ -31,7 +31,7 @@ import inspect
 import operator
 import types
 import typing
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -56,6 +56,7 @@ __all__ = [
     "GeneSet",
     "GeneSetGenes",
     "Genes",
+    "Hits",
     "Op",
     "PerSample",
     "RowFilter",
@@ -63,6 +64,7 @@ __all__ = [
     "RuleError",
     "RuleFunction",
     "RuleFunctionError",
+    "RuleResults",
     "ValueKind",
     "default_functions",
     "find_all",
@@ -1015,4 +1017,124 @@ class CompiledRules:
             group_col_backups,
             common_rules_path,
             **kwargs,
+        )
+
+
+EvaluationLevel = Literal["gene", "genome", "sample"]
+
+
+@dataclass(frozen=True, eq=False)
+class RuleResults(Mapping[str, pl.DataFrame]):
+    """A sheet's rules evaluated at one Evaluation Level: one frame per Group,
+    keyed by the Group's value, in sheet order. It names the frames' columns,
+    so readers don't need to look for them."""
+
+    groups: dict[str, pl.DataFrame]
+    label: str  # the column of the rules' labels
+    # The columns describing each rule, the same for every genome or sample:
+    # the label, the Group and any additional columns asked for.
+    rule_cols: tuple[str, ...]
+    # Per Group: its Presence ("present") or Coverage ("coverage_percentage")
+    # column; "gene_count" at the gene level.
+    value_cols: dict[str, str]
+    # sample_abundance, mean_sample_abundance, or the gene level's abundance
+    # struct; None without abundances.
+    abundance: str | None = None
+    # Genome and sample levels: the genes that made each rule hold, for its calls
+    # of functions returning `Genes`; None when no rule has one.
+    genes: pl.DataFrame | None = None
+
+    def __getitem__(self, group: str) -> pl.DataFrame:
+        return self.groups[group]
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self.groups)
+
+    def __len__(self) -> int:
+        return len(self.groups)
+
+
+@dataclass(frozen=True)
+class Hits:
+    """Build with `Hits.load`; evaluate sheets with `evaluate`."""
+
+    hits: pl.DataFrame  # query_id, genome, hit: one row per Hit
+    rows: pl.LazyFrame  # annotation and tRNA rows, for rules that read rows
+    genes: pl.LazyFrame  # annotation rows only, for Meta and taxonomy
+    genomes: list[str]  # annotation and tRNA genomes, sorted
+    samples: list[str] | None = None  # the mapping file's samples, if given
+    genome_hits: pl.DataFrame | None = None  # hits + mean_sample_abundance
+    sample_hits: pl.DataFrame | None = None  # hits + sample, sample_abundance
+    sample_rows: pl.LazyFrame | None = None  # rows, once per sample holding them
+    # query_id or genome, then one column per sample (missing as 0), for the gene level
+    abundances: pl.DataFrame | None = None
+
+    @classmethod
+    def load(
+        cls,
+        annotations: str | Path | pl.DataFrame | pl.LazyFrame,
+        sheets: Iterable[CompiledRules],
+        *,
+        fasta_column: str | None = None,
+        split_columns: dict[str, str] | None = None,
+        trna: Path | None = None,
+        mapping: Path | None = None,
+    ) -> Hits:
+        """The Hits of every Gene ID the `sheets` need. The genome column is
+        `fasta_column`, or when it isn't given the first of the default and its
+        backups; `trna` is a tRNAscan file
+        and `mapping` a mapping file of abundances per gene or per genome.
+        `split_columns` maps an annotation column to the separator between the
+        ids in its cells, for a column whose cells hold several. The sheets'
+        functions files can give a column a parser (`@id_parser`) instead.
+        Raises FastaColumnError for annotations without the `fasta_column`
+        named, and ValueError for annotations without a genome column, or a
+        mapping file that matches neither genes nor genomes."""
+        from dram_rules.hits import load_hits
+
+        return load_hits(
+            cls, annotations, sheets, fasta_column, split_columns, trna, mapping
+        )
+
+    def evaluate(
+        self,
+        compiled: CompiledRules,
+        level: EvaluationLevel,
+        additional_cols: list[str] | None = None,
+    ) -> RuleResults:
+        """`rules.evaluate` at `level`, with abundance when a mapping file was
+        given: Gene Abundance sums at the gene level, Sample Abundance at the
+        genome and sample levels. The sample level needs a mapping file."""
+        from dram_rules.rule_parser.rules import evaluate
+
+        if level == "sample":
+            if self.samples is None:
+                raise ValueError("The sample level needs a mapping file")
+            return evaluate(
+                compiled,
+                self.sample_hits,
+                self.sample_rows,
+                "sample",
+                self.samples,
+                additional_cols=additional_cols,
+                abundance_col="sample_abundance",
+            )
+        if level == "genome" and self.samples is not None:
+            return evaluate(
+                compiled,
+                self.genome_hits,
+                self.rows,
+                "genome",
+                self.genomes,
+                additional_cols=additional_cols,
+                abundance_col="mean_sample_abundance",
+            )
+        return evaluate(
+            compiled,
+            self.hits,
+            self.rows,
+            level,
+            self.genomes,
+            additional_cols=additional_cols,
+            gene_abundances=self.abundances if level == "gene" else None,
         )

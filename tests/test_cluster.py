@@ -5,8 +5,7 @@ import pytest
 from click.testing import CliRunner
 
 from dram_rules.cli import main
-from dram_rules.hits import Hits
-from dram_rules.rules_api import CompiledRules, RuleError
+from dram_rules.rules_api import CompiledRules, Hits, RuleError
 
 
 def compile_rule(rule, **kwargs):

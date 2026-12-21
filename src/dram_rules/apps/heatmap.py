@@ -17,7 +17,7 @@ from panel_material_ui import Tree
 
 from dram_rules.definitions import TAXONOMY_RANKS_REGEX
 from dram_rules.heatmaps import Heatmap, View, color_options, frames, heatmaps
-from dram_rules.rule_parser.rules import RuleResults
+from dram_rules.rules_api import RuleResults
 
 pn.extension("tabulator", "katex", template="bootstrap")
 
