@@ -116,11 +116,11 @@ _OPERATORS: dict[str, Callable[[Any, Any], Any]] = {
 
 @dataclass(frozen=True, eq=False)
 class GeneSet:
-    """The parts of a gene set such as ``[a, b, c]`` or ``[a | b | c]``.
+    """The parts of a gene set such as ``(a, b, c)`` or ``(a | b | c)``.
 
     Attributes:
         counts: ``(n_samples, n_parts)`` hit counts. A compound part like
-            ``[x & y]`` is 1 or 0.
+            ``(x & y)`` is 1 or 0.
         labels: text of each part, for messages.
     """
 

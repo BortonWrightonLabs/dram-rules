@@ -1,24 +1,24 @@
 ﻿name	alias	rule	notes
 	Acetate-Final	@Acetate-1 | @Acetate-2 | @Acetate-3 | @Acetate-4 | @Acetate-5 | @Acetate-6	Acetate-associated metabolism
-	Acetate-1	K24012 | [K01905 & K22224]	Acetyl-CoA to acetate; shared activity with propionate
-	Acetate-2	K01568 & [K00138 | K00128 | K14085 | K00149 | K00129]	Pyruvate to acetaldehyde to acetate
-	Acetate-3	[K00625 | K13788 | K15024] & K00925	Acetyl-CoA to acetyl-phosphate ↔ acetate
+	Acetate-1	K24012 | (K01905 & K22224)	Acetyl-CoA to acetate; shared activity with propionate
+	Acetate-2	K01568 & (K00138 | K00128 | K14085 | K00149 | K00129)	Pyruvate to acetaldehyde to acetate
+	Acetate-3	(K00625 | K13788 | K15024) & K00925	Acetyl-CoA to acetyl-phosphate ↔ acetate
 	Acetate-4	K01621 & K00925	Xylulose-5-phosphate/fructose-6-phosphate to acetyl-phosphate to acetate
 	Acetate-5	K01895 | K01913	Acetate to acetyl-CoA; not acetate specific
 	Acetate-6	K00156	Pyruvate to acetate
 
 	Propionate-Final	@Propionate-1 | @Propionate-2 | @Propionate-3 | @Propionate-4	Propionate-associated metabolism
-	Propionate-1	[K01847 | [K01848 & K01849]] & K05606 & [K11264 | K18426 | [K01604 & K23351 & K20509]] & @Propionate-terminal	Succinyl-CoA tomethylmalonyl-CoA to propionyl-CoA to propionate
-	Propionate-2	K20626 & K20627 & [K00248 | K20143] & @Propionate-terminal	Lactate to lactoyl-CoA to acryloyl-CoA to propionyl-CoA to propionate
+	Propionate-1	(K01847 | (K01848 & K01849)) & K05606 & (K11264 | K18426 | (K01604 & K23351 & K20509)) & @Propionate-terminal	Succinyl-CoA tomethylmalonyl-CoA to propionyl-CoA to propionate
+	Propionate-2	K20626 & K20627 & (K00248 | K20143) & @Propionate-terminal	Lactate to lactoyl-CoA to acryloyl-CoA to propionyl-CoA to propionate
 	Propionate-3	K01699 & K13919 & K13920 & K13922 & @Propionate-terminal	1,2-Propanediol to propionaldehyde to propionyl-CoA to propionate
 	Propionate-4	K01908	Propionate to propionyl-CoA
-	Propionate-terminal	K22214| K01026 | K24012 | [K01905 & K22224] | [K13923 & [K00932 | K19697]]	Propionyl-CoA to propionate; broad alternatives require pathway context
+	Propionate-terminal	K22214| K01026 | K24012 | (K01905 & K22224) | (K13923 & (K00932 | K19697))	Propionyl-CoA to propionate; broad alternatives require pathway context
 
 	Butyrate-Final	@Butyrate-1 | @Butyrate-2 | @Butyrate-3	Butyrate-associated metabolism
 	Butyrate-1	K00634 & K00929 & K00248	Butyryl-CoA to butyryl-phosphate to butyrate
-	Butyrate-2	[[K01034 & K01035] | K19709]	Acetyl-CoA to butyryl-CoA to butyrate through CoA transfer; context-supported, not uniquely specific
+	Butyrate-2	((K01034 & K01035) | K19709)	Acetyl-CoA to butyryl-CoA to butyrate through CoA transfer; context-supported, not uniquely specific
 	Butyrate-3	K01913	Butyrate to butyryl-CoA; not butyrate specific
-	Acetyl-CoAtoButyryl-CoA 	K00626 & [K00074 | K00022 | K07516 | K01825 | K01782 | K07514] & [K01692 | K01825 | K01782 | K07515 | K07514 | K07511 | K01715] & K00248	Acetyl-CoA to acetoacetyl-CoA to 3-hydroxybutyryl-CoA to crotonyl-CoA to butyryl-CoA
+	Acetyl-CoAtoButyryl-CoA 	K00626 & (K00074 | K00022 | K07516 | K01825 | K01782 | K07514) & (K01692 | K01825 | K01782 | K07515 | K07514 | K07511 | K01715) & K00248	Acetyl-CoA to acetoacetyl-CoA to 3-hydroxybutyryl-CoA to crotonyl-CoA to butyryl-CoA
 
 	Lactate-Final	@Lactate-1 | @Lactate-2 | @Lactate-3 | @Lactate-4	Lactate-associated metabolism
 	Lactate-1	K00016	Pyruvate to L-lactate; NAD-dependent LDH
@@ -41,7 +41,7 @@
 	RibuloseBisphosphateCarboxylase	@RibuloseBisphosphateCarboxylaseLarge | @RibuloseBisphosphateCarboxylaseSmall
 	RibuloseBisphosphateCarboxylaseLarge	K01601 | EC:4.1.1.39
 	RibuloseBisphosphateCarboxylaseSmall	K01602 | EC:4.1.1.39
-	ReductiveCitricAcid	[@ATP-Citrate-Lyase | @Citryl-CoA-Lyase] & @2OxoglutarateFerredoxinOxidoreductase  & at_least(4, [@SuccinateOrFumarateReductase, @MalateDehydrogenase, @FumarateHydratase, @SuccinylCoASyntetase, @AconitateHydratase, @IsocitrateDehydrogenase])
+	ReductiveCitricAcid	(@ATP-Citrate-Lyase | @Citryl-CoA-Lyase) & @2OxoglutarateFerredoxinOxidoreductase  & at_least(4, (@SuccinateOrFumarateReductase, @MalateDehydrogenase, @FumarateHydratase, @SuccinylCoASyntetase, @AconitateHydratase, @IsocitrateDehydrogenase))
 	ATP-Citrate-Lyase	K15230|K15231|EC:2.3.3.8
 	Citryl-CoA-Lyase	K15234|EC:4.1.3.34
 	2OxoglutarateFerredoxinOxidoreductase	K00174|K00175|K00176|K00177|EC:1.2.7.3
@@ -52,25 +52,25 @@
 	AconitateHydratase	K01681|K01682|EC:4.2.1.3
 	IsocitrateDehydrogenase	K00031|K00030|EC:1.1.1.42|EC:1.1.1.41
 	DicarboxylateHydroxybutyrate	@DC_HB_core & percent(75, @DC_HB_steps) & not(percent(50, @HPHB_genes))
-	DC_HB_core	K01595 & (K01676 | ([K01677 & K01678]|EC:4.2.1.2)) & (K14467 | K18861 | K25774|EC:6.2.1.40) & [K14534|EC:4.2.1.120] &  ([K15038 | EC:1.2.1.76] | [K15017 | EC:1.2.1.76])
-	DC_HB_steps	(K00169  & K00170  & K00171  & K00172 ),[K01007 | EC:2.7.9.2],[K01595 | EC:4.1.1.31], [K00024 | EC:1.1.1.37], ([K01676 | EC:4.2.1.2]| ([K01677 | EC:4.2.1.2] & [K01678 | EC:4.2.1.2])),([K00239 | [EC:1.3.5.1 & EC:1.3.5.4]] & [K00240 | [EC:1.3.5.1 & EC:1.3.5.4]]), ([K01902 | EC:6.2.1.5] & [K01903 | EC:6.2.1.5]), ([K15038 | EC:1.2.1.76] | [K15017 | EC:1.2.1.76]), K14465,([K14467 | EC:6.2.1.40] | [K18861 | EC:6.2.1.40]| [K25774| EC:6.2.1.40]), [K14534 | EC:4.2.1.120],[K15016 | [EC:4.2.1.17 & EC:1.1.1.35]],[K00626 | EC:2.3.1.9]
+	DC_HB_core	K01595 & (K01676 | ((K01677 & K01678)|EC:4.2.1.2)) & (K14467 | K18861 | K25774|EC:6.2.1.40) & (K14534|EC:4.2.1.120) &  ((K15038 | EC:1.2.1.76) | (K15017 | EC:1.2.1.76))
+	DC_HB_steps	(K00169  & K00170  & K00171  & K00172 ),(K01007 | EC:2.7.9.2),(K01595 | EC:4.1.1.31), (K00024 | EC:1.1.1.37), ((K01676 | EC:4.2.1.2)| ((K01677 | EC:4.2.1.2) & (K01678 | EC:4.2.1.2))),((K00239 | (EC:1.3.5.1 & EC:1.3.5.4)) & (K00240 | (EC:1.3.5.1 & EC:1.3.5.4))), ((K01902 | EC:6.2.1.5) & (K01903 | EC:6.2.1.5)), ((K15038 | EC:1.2.1.76) | (K15017 | EC:1.2.1.76)), K14465,((K14467 | EC:6.2.1.40) | (K18861 | EC:6.2.1.40)| (K25774| EC:6.2.1.40)), (K14534 | EC:4.2.1.120),(K15016 | (EC:4.2.1.17 & EC:1.1.1.35)),(K00626 | EC:2.3.1.9)
 	HPHB_genes	K15018,K15019,K15020,K15039
 	HydroxypropionateHydroxybutylate	@HP_HB_core & percent(75, @HP_HB_steps)
-	HP_HB_core	([K01964 & K15036]|EC:6.4.1.3) & K15037 & (K15017 | EC:1.2.1.75) & percent(50, @HPHB_genes) & (K14534 | EC:4.2.1.120) & (K14466 | K18861 | K25774 | EC:6.2.1.40)
-	HP_HB_steps	(K01964 & K15037 & K15036),(K15017 | EC:1.2.1.75),(K15039 | EC:1.1.1.298),(K15018 | EC:6.2.1.36),(K15019 | EC:4.2.1.116),(K15020 | EC:1.3.1.84),(K05606 | EC:5.1.99.1),((K01848 & K01849) | EC:5.4.99.2),(K15038 | K15017 | EC:1.2.1.76),K14465,(K14466 | K18861 | K25774 | EC:6.2.1.40),(K14534 | EC:4.2.1.120),(K15016 | [EC:4.2.1.17 & EC:1.1.1.35]),(K00626 | EC:2.3.1.9)
+	HP_HB_core	((K01964 & K15036)|EC:6.4.1.3) & K15037 & (K15017 | EC:1.2.1.75) & percent(50, @HPHB_genes) & (K14534 | EC:4.2.1.120) & (K14466 | K18861 | K25774 | EC:6.2.1.40)
+	HP_HB_steps	(K01964 & K15037 & K15036),(K15017 | EC:1.2.1.75),(K15039 | EC:1.1.1.298),(K15018 | EC:6.2.1.36),(K15019 | EC:4.2.1.116),(K15020 | EC:1.3.1.84),(K05606 | EC:5.1.99.1),((K01848 & K01849) | EC:5.4.99.2),(K15038 | K15017 | EC:1.2.1.76),K14465,(K14466 | K18861 | K25774 | EC:6.2.1.40),(K14534 | EC:4.2.1.120),(K15016 | (EC:4.2.1.17 & EC:1.1.1.35)),(K00626 | EC:2.3.1.9)
 	3Hydroxypropionate	@HP_bicycle_core & percent(75, @HP_bicycle_steps)
-	HP_bicycle_core	[K14468|EC:1.2.1.75] & [K14469|EC:4.2.1.116] & @MalylCoA_SCitramalylCoALyase & percent(50, @HP_bicycle_C5_genes)
+	HP_bicycle_core	(K14468|EC:1.2.1.75) & (K14469|EC:4.2.1.116) & @MalylCoA_SCitramalylCoALyase & percent(50, @HP_bicycle_C5_genes)
 	HP_bicycle_C5_genes	K14449 | EC:4.2.1.148,K14470 | EC:5.4.1.3,K09709 | EC:4.2.1.153
 	HP_bicycle_steps	(K02160 & K01961 & K01962 & K01963),K14468,K14469,(K15052 | EC:6.4.1.3),(K05606 | EC:5.1.99.1),(K01847 | (K01848 & K01849) | EC:5.4.99.2),((K14471 & K14472) | EC:2.8.3.22),((K00239 & K00240 & K00241) | EC:1.3.5.1),(K01679 | EC:4.2.1.2),@MalylCoA_SCitramalylCoALyase,(K14449 | EC:4.2.1.148),(K14470 | EC:5.4.1.3),(K09709 | EC:4.2.1.153)
 	MalylCoA_SCitramalylCoALyase	K08691 | @MalylCoA_SCitramalylCoALyaseEC
 	MalylCoA_SCitramalylCoALyaseEC	EC:4.1.3.24 & EC:4.1.3.25
 	ReductiveAcetylCoAWoodLjungdahl	@ReductiveAcetylCoAWoodLjungdahl_Bacterial | @ReductiveAcetylCoAWoodLjungdahl_Archaeal
-	ReductiveAcetylCoAWoodLjungdahl_Bacterial	at_least(3, [ [@FormateDehydrogenase_1 | @FormateDehydrogenase_2], @FormateTetrahydrofolateLigase, @MethylenetetrahydrofolateDehydrogenaseCyclohydrolase, @MethylenetetrahydrofolateReductase ]) & @5-MethylTHF-CorrinoidFeSProteinMethyltransferase & at_least(2, [ @AnaerobicCarbonMonoxideDehydrogenase, @CODH_ACS_Complex , @AcetylCoASynthase])
+	ReductiveAcetylCoAWoodLjungdahl_Bacterial	at_least(3, ( (@FormateDehydrogenase_1 | @FormateDehydrogenase_2), @FormateTetrahydrofolateLigase, @MethylenetetrahydrofolateDehydrogenaseCyclohydrolase, @MethylenetetrahydrofolateReductase )) & @5-MethylTHF-CorrinoidFeSProteinMethyltransferase & at_least(2, ( @AnaerobicCarbonMonoxideDehydrogenase, @CODH_ACS_Complex , @AcetylCoASynthase))
 	FormateDehydrogenase_1	K05299 & K15022
 	FormateDehydrogenase_2	K00123 | K22015
-	FormateDehydrogenase_3	at_least(3, [K22338,K22339,K22340,K22341])
+	FormateDehydrogenase_3	at_least(3, (K22338,K22339,K22340,K22341))
 	FormateDehydrogenase_4	K08348 & K08349 & K08350
-	FormateDehydrogenase_5	at_least(4, [K00122,K00123,K00126,K00127,K22515])
+	FormateDehydrogenase_5	at_least(4, (K00122,K00123,K00126,K00127,K22515))
 	MethylenetetrahydrofolateDehydrogenaseCyclohydrolase	K01491 | EC:1.5.1.5 | EC:3.5.4.9
 	FormateTetrahydrofolateLigase	K01938 | EC:6.3.4.3
 	MethylenetetrahydrofolateReductase	K00297|EC:1.5.1.20
@@ -78,8 +78,8 @@
 	AcetylCoASynthase	K14138|EC:2.3.1.169
 	AnaerobicCarbonMonoxideDehydrogenase	K00198|K00196|EC:1.2.7.4
 	CODH_ACS_Complex	K00197|K00194|EC:2.1.1.245
-	ReductiveAcetylCoAWoodLjungdahl_Archaeal	at_least(4, [ @FormylmethanofuranDehydrogenase, @Formylmethanofuran-Tetrahydromethanopterin-N-formyltransferase, @MethenyltetraydromethanopterinCyclohydrolase, @MethelenetetraydromethanopterinDehydrogenaseand510-MethenyltetrahydromethanopterinHydrogenase , @510-MethylenetetrahydromethanopterinReductase ]) & at_least(2, [ @AnaerobicCarbonMonoxideDehydrogenaseArchaeal , @CODH_ACS_ComplexArchaeal, @AcetylCoADecarbonylaseSynthase])
-	FormylmethanofuranDehydrogenase	at_least(4, [ @FwdA, @FwdB, @FwdC, @FwdD, @FwdE, @FwdF, @FwdG, @FwdH ])
+	ReductiveAcetylCoAWoodLjungdahl_Archaeal	at_least(4, ( @FormylmethanofuranDehydrogenase, @Formylmethanofuran-Tetrahydromethanopterin-N-formyltransferase, @MethenyltetraydromethanopterinCyclohydrolase, @MethelenetetraydromethanopterinDehydrogenaseand510-MethenyltetrahydromethanopterinHydrogenase , @510-MethylenetetrahydromethanopterinReductase )) & at_least(2, ( @AnaerobicCarbonMonoxideDehydrogenaseArchaeal , @CODH_ACS_ComplexArchaeal, @AcetylCoADecarbonylaseSynthase))
+	FormylmethanofuranDehydrogenase	at_least(4, ( @FwdA, @FwdB, @FwdC, @FwdD, @FwdE, @FwdF, @FwdG, @FwdH ))
 	FwdA	K00200
 	FwdB	K00201
 	FwdC	K00202
@@ -90,27 +90,27 @@
 	FwdH	K00204
 	Formylmethanofuran-Tetrahydromethanopterin-N-formyltransferase	K00672 | EC:2.3.1.101
 	MethenyltetraydromethanopterinCyclohydrolase	K01499 |EC:3.5.4.27
-	MethelenetetraydromethanopterinDehydrogenaseand510-MethenyltetrahydromethanopterinHydrogenase	[K00319 | EC:1.5.98.1] | [ K13942 | EC:1.12.98.2]
+	MethelenetetraydromethanopterinDehydrogenaseand510-MethenyltetrahydromethanopterinHydrogenase	(K00319 | EC:1.5.98.1) | ( K13942 | EC:1.12.98.2)
 	510-MethylenetetrahydromethanopterinReductase	K00320 | EC:1.5.98.2
 	AnaerobicCarbonMonoxideDehydrogenaseArchaeal	K00192 | K00195 |EC:1.2.7.4
 	CODH_ACS_ComplexArchaeal	K00197|K00194|EC:2.1.1.245
 	AcetylCoADecarbonylaseSynthase	K00193
-	ReductiveGlycinePathway	[@FormateDehydrogenase_1 | @FormateDehydrogenase_5 |  @FormateDehydrogenase_2| @FormateDehydrogenase_3 | @FormateDehydrogenase_4]  &  @GlycineCleavageSystem  &  K01938  &  K01491  &  [@GLYroute1 | @GLYroute2]
-	GlycineCleavageSystem	at_least(3, [[K00281 | [K00282 & K00283]],K00605,K00382])
-	GLYroute1	at_least(5, [K10670,K10671,K10672,K21576,K21577,K03671,K00384]) & [@PhosphateAcetyltransferase| @AcetateKinase]
+	ReductiveGlycinePathway	(@FormateDehydrogenase_1 | @FormateDehydrogenase_5 |  @FormateDehydrogenase_2| @FormateDehydrogenase_3 | @FormateDehydrogenase_4)  &  @GlycineCleavageSystem  &  K01938  &  K01491  &  (@GLYroute1 | @GLYroute2)
+	GlycineCleavageSystem	at_least(3, ((K00281 | (K00282 & K00283)),K00605,K00382))
+	GLYroute1	at_least(5, (K10670,K10671,K10672,K21576,K21577,K03671,K00384)) & (@PhosphateAcetyltransferase| @AcetateKinase)
 	PhosphateAcetyltransferase	K00625 | K13788 | K04020 | K15024
 	AcetateKinase	K00925
 	GLYroute2	K00600 & K01752
 
-	carboxydotroph	@AerobicCODH | [@cooS_acsA & not(@ReductiveAcetylCoAWoodLjungdahl)]
+	carboxydotroph	@AerobicCODH | (@cooS_acsA & not(@ReductiveAcetylCoAWoodLjungdahl))
 	cooS_acsA	K00198
 	AerobicCODH	K03518
 
 	HydrogenUse	NiFe_group1 | NiFe_group2 | NiFe_group3 | NiFe_group4 | FeFe_groupA | FeFe_groupB | FeFe_groupC | FeFe_groupE | FeFe_groupF
 
-	Fermenter	not(@NegativeForFermenter) &  [@Lactate-Final | @Ethanol | @Acetate-Final | @Butyrate-Final | @Propionate-Final] & [K00850 | K00873 | K01690 | K01625 | K00615 | K00616]
+	Fermenter	not(@NegativeForFermenter) &  (@Lactate-Final | @Ethanol | @Acetate-Final | @Butyrate-Final | @Propionate-Final) & (K00850 | K00873 | K01690 | K01625 | K00615 | K00616)
 	NegativeForFermenter	@ETC50 | @Methanogen | @Denitrifier | @Sulfatereducer | @AerobicAmmoniaOxidizer | @Aerobe | @Microaerophillic | @PhototrophAllTypes | @Non-sulfate-sulfur-reduction | @IronReduction | @SulfiteRed
-	Denitrifier	@ETC50 & [[@NarNitrateReductase | @NapNitrateReductase] | @NitriteReductase | @NitricOxideReductase | @NitrousOxideReductase]
+	Denitrifier	@ETC50 & ((@NarNitrateReductase | @NapNitrateReductase) | @NitriteReductase | @NitricOxideReductase | @NitrousOxideReductase)
 	NitrousOxideReductase	K00376 | EC:1.7.2.4
 	NitricOxideReductase	K04561 | K15877 | EC:1.7.2.5
 	NitriteReductase	K00368 | K15864 | EC:1.7.2.1
@@ -119,10 +119,10 @@
 	AcetateKinase	K00925
 	PhosphateAcetyltransferase	K13788|K00625|K15024
 	AcetogenEnergyConservation	@RNFcomplex | @ECHcomplex
-	RNFcomplex	at_least(3, [K03612,K03613,K03614,K03615,K03616,K03617])
-	ECHcomplex	at_least(3, [K14086,K14087,K14088,K14089,K14090,K14091])
+	RNFcomplex	at_least(3, (K03612,K03613,K03614,K03615,K03616,K03617))
+	ECHcomplex	at_least(3, (K14086,K14087,K14088,K14089,K14090,K14091))
 
-	Aerobe	[@CytochromeCOxidase | @CytochromeAa3600MenaquinolOxidase | @CytochromeOUbiquinolOxidase] & @ETC50
+	Aerobe	(@CytochromeCOxidase | @CytochromeAa3600MenaquinolOxidase | @CytochromeOUbiquinolOxidase) & @ETC50
 	CytochromeCOxidase	K02275 | K02274 | K02276 | K15408 | K02277
 	CytochromeAa3600MenaquinolOxidase	K02827 | K02826 | K02828 | K02829
 	CytochromeOUbiquinolOxidase	K02297 | K02298 | K02299 | K02300
@@ -134,11 +134,11 @@
 	percent60ComplexIA	percent(60,@ComplexIA)
 	percent60ComplexIB	percent(60,@ComplexIB)
 	percent60ComplexIC	percent(60,@ComplexIC)
-	ComplexIA	K00330,[K00331 & K00332 & [K00333 | K00331] & [K13378 | K13380]],K00334,K00335,K00336,K00337,K00338,K00339,K00340,[[K00341 & K00342] | K15863],K00343
+	ComplexIA	K00330,(K00331 & K00332 & (K00333 | K00331) & (K13378 | K13380)),K00334,K00335,K00336,K00337,K00338,K00339,K00340,((K00341 & K00342) | K15863),K00343
 	ComplexIB	K05574,K05582,K05581,K05579,K05572,K05580,K05578,K05576,K05577,K05575,K05573,K05583,K05584,K05585
 	ComplexIC	K03934,K03935,K03936,K03937,K03938,K03939,K03940
 
-	Microaerophillic	[@percent50CytochromeBDUbiquinolOxidase | @percent50CytochromeCOxidaseCBB3] & @ETC50
+	Microaerophillic	(@percent50CytochromeBDUbiquinolOxidase | @percent50CytochromeCOxidaseCBB3) & @ETC50
 	percent50CytochromeBDUbiquinolOxidase	percent(50,@CytochromeBDUbiquinolOxidase)
 	percent50CytochromeCOxidaseCBB3	percent(50,@CytochromeCOxidaseCBB3)
 	CytochromeBDUbiquinolOxidase	K00425,K00426,K00424 | K22501
@@ -148,14 +148,14 @@
 	NapNitrateReductase	K00374 | K02567 | K02568 |  EC:1.9.6.1
 	NarNitrateReductase	narG_clade1 | narG_clade2 | narG_clade3 | narG_clade4 | narG_clade5 | narG_clade6 | narG_clade7 | narG_clade8
 
-	Nreducer	@ETC50 & [[@NarNitrateReductase|@NapNitrateReductase] | @NitriteReductase | @NitricOxideReductase | @NitrousOxideReductase]
-	TetrathionateReduction	[@1ofttrrs & @1ofttrabc] | @2ofttrabc
+	Nreducer	@ETC50 & ((@NarNitrateReductase|@NapNitrateReductase) | @NitriteReductase | @NitricOxideReductase | @NitrousOxideReductase)
+	TetrathionateReduction	(@1ofttrrs & @1ofttrabc) | @2ofttrabc
 	1ofttrrs	K13040 | K13041
 	2ofttrabc	at_least(2, @ttrabc)
 	1ofttrabc	at_least(1, @ttrabc)
 	ttrabc	K08359,K08358,K08357
 
-	DNRA	[@nrfA & [@NarNitrateReductase | @NapNitrateReductase]]
+	DNRA	(@nrfA & (@NarNitrateReductase | @NapNitrateReductase))
 	nrfA	K03385 | EC:1.7.2.2
 
 	AerobicAmmoniaOxidizer	@TRUEAmmoniaMonooxygenase
@@ -166,40 +166,40 @@
 	NitriteOxidoreductase	NXR_clade1 | NXR_clade2 | NXR_clade3 | NXR_clade4 | NXR_clade5 | NXR_clade6 | NXR_clade7
 	ProbableNarNxr	K00370 | K00371
 
-	Comammox	[amoa_beta | amoa_Nitrospira_beta] & @NitriteOxidoreductase
+	Comammox	(amoa_beta | amoa_Nitrospira_beta) & @NitriteOxidoreductase
 
 	Annamox	@HydrazineDeydrogenase & @HydrazineSynthase
 	HydrazineSynthase	EC:1.7.2.7 | K20932 | K20933 | K20934
 	HydrazineDeydrogenase	EC:1.7.2.8 | K20935
 
-	nitrogen-fixer	[K02586 & K02591] | [K22896 & K22897]
+	nitrogen-fixer	(K02586 & K02591) | (K22896 & K22897)
 
 	IronReduction	@IronReductionGenes & @ETC50
 	IronReductionGenes	@mtrCAB | @OmcGenes | @ExtABCD
-	mtrCAB	MtrC_TIGR03507 & [MtrA | MtrB_TIGR03509]
-	OmcGenes	at_least(2, [OmcF, OmcS, OmcZ])
-	ExtABCD	ExtB_porin & [ExtA_pcc_cyt | ExtC_pcc_lp_cyt | ExtD_pcc_lp_cyt]
+	mtrCAB	MtrC_TIGR03507 & (MtrA | MtrB_TIGR03509)
+	OmcGenes	at_least(2, (OmcF, OmcS, OmcZ))
+	ExtABCD	ExtB_porin & (ExtA_pcc_cyt | ExtC_pcc_lp_cyt | ExtD_pcc_lp_cyt)
 
-	IronOxidation	[@Cyc2 | @mtoAB | @foxEYZ | @FoxArch] & [@Microaerophillic | @Aerobe | @Sulfatereducer | @Denitrifier | @PhototrophAllTypes]
+	IronOxidation	(@Cyc2 | @mtoAB | @foxEYZ | @FoxArch) & (@Microaerophillic | @Aerobe | @Sulfatereducer | @Denitrifier | @PhototrophAllTypes)
 	Cyc2	Cyc2_repCluster1 | Cyc2_repCluster2 | Cyc2_repCluster3
 	mtoAB	MtoA & MtrB_TIGR03509 & not(MtrC_TIGR03507)
 	foxEYZ	FoxE & FoxY & FoxZ
 	FoxArch	FoxC
 
-	Sulfatereducer	@DsrABtyper & K00958 & [K00394 | K00395]
+	Sulfatereducer	@DsrABtyper & K00958 & (K00394 | K00395)
 	DsrABtyper	dsrAr | dsrBr | dsrAr_arch | dsrBr_arch
 
 	Non-sulfate-sulfur-reduction	@TetrathionateRed | @ThiosulfateRed | @PolysulfideRed | @SulfiteRed | @ElementalSRed
-	TetrathionateRed	at_least(2, [K08359, K08358, K08357]) & [K13040 | K13041]
-	ThiosulfateRed	K08352 & [K08353 | K08354]
-	PolysulfideRed	K08352 & [K16293 | K16294]
+	TetrathionateRed	at_least(2, (K08359, K08358, K08357)) & (K13040 | K13041)
+	ThiosulfateRed	K08352 & (K08353 | K08354)
+	PolysulfideRed	K08352 & (K16293 | K16294)
 	SulfiteRed	@DsrABtyper
-	ElementalSRed	at_least(2, [K17219, K17220, K17221])
+	ElementalSRed	at_least(2, (K17219, K17220, K17221))
 
-	sulfateoxidizer	[@DsrABtypeo | @SoxCore | @sHdr | @SORg] & @ETC50
+	sulfateoxidizer	(@DsrABtypeo | @SoxCore | @sHdr | @SORg) & @ETC50
 	DsrABtypeo	dsrAo | dsrBo
-	SoxCore	K17224 & at_least(2, [K17222, K17223, [K17226 | SoxY], [K17227 | SoxZ]])
-	sHdr	at_least(2, [K28385, K28386, K28387])
+	SoxCore	K17224 & at_least(2, (K17222, K17223, (K17226 | SoxY), (K17227 | SoxZ)))
+	sHdr	at_least(2, (K28385, K28386, K28387))
 	SORg	K16952 | SOR
 	SoxXA	K17223 | K17222
 	SoxYZ	SoxY | K17226 | SoxZ | K17227
@@ -210,29 +210,29 @@
 	notOtherMethanogen	not(@OtherAjMethanogen)
 	OtherAjMethanogen	@Sulfatereducer | @Denitrifier | @AerobicAmmoniaOxidizer |@Comammox | @Annamox | @PhototrophAllTypes | @ETC60
 
-	hydrogenotrophic	[[[@Methanogen] & @ReductiveAcetylCoAWoodLjungdahl_Archaeal_MethylOnly & @TetrahydromethanopterinSMethyltransferase_MTRcomplex & [ @Frh_hydrogenase |@Mvh_hydrogenase |@Eha_hydrogenase |@Ehb_hydrogenase |@Fdo_hydrogenase |@FormateDehydrogenase_1|@FdhF|@FdhAB ]] | [[tax(o__Methanoflorentales)|tax(g__Methanobacterium_A)|tax(g__Methanobacterium_C)|tax(g__Methanobacterium_E)|tax(g__Methanobacterium_F)|tax(g__Methanobacterium)|tax(g__Methanobrevibacter_A)|tax(g__Methanobrevibacter)|tax(g__Methanothermobacter_A)|tax(g__Methanothermobacter)|tax(g__Methanothermus)|tax(f__Methanobacteriaceae)|tax(g__Methanocella_A)|tax(g__Methanocella)|tax(g__Methanooceanicella)|tax(o__Methanococcales)|tax(o__Methanomicrobiales)|tax(g__Methanopyrus)|tax(o__Nezhaarchaeales)|tax(g__Methanolacinia)|tax(g__Methanobacterium_B)|tax(g__Methanobacterium_D)|tax(g__Methanosarcina)] & not(tax(g__Methanosphaera))]] & not([@Methanogen] & [tax(g__Methanocomedens_A)|tax(g__Methanocomedens_B)|tax(g__Methanogaster_A)|tax(g__Methanogaster_B)|tax(g__Methanoperedens_A)|tax(g__Methanoperedens)|tax(g__ANME-1-THS)|tax(g__ANME1a)|tax(g__G60ANME1)|tax(g__Methanophaga)|tax(g__Methanovorans)|tax(g__Methanomarinus)|tax(g__Methanoxibalbensis)|tax(g__Methanospirare)|tax(g__Kmv04)|tax(g__Methanogaster_C)|tax(g__Methanogaster_D)|tax(g__CAZCRM01)|tax(g__UBA10536)|tax(g__Methanoxibalbensis)]) & not(tax(f__Methanotrichaceae))
-	ReductiveAcetylCoAWoodLjungdahl_Archaeal_MethylOnly	at_least(4, [ @FormylmethanofuranDehydrogenase, @Formylmethanofuran-Tetrahydromethanopterin-N-formyltransferase, @MethenyltetraydromethanopterinCyclohydrolase, @MethelenetetraydromethanopterinDehydrogenaseand510-MethenyltetrahydromethanopterinHydrogenase , @510-MethylenetetrahydromethanopterinReductase ])
-	TetrahydromethanopterinSMethyltransferase_MTRcomplex	at_least(2, [K00577,K00578,K00579,K00580,K00581,K00582,K00583,K00584])
-	Frh_hydrogenase	at_least(2, [K00440,K00441,K00442,K00443])
-	Mvh_hydrogenase	at_least(2, [K14126,K14127,K14128])
-	Eha_hydrogenase	at_least(4, [K14092,K14093,K14094,K14095,K14096,K14097,K14098,K14099,K14100,K14101,K14102,K14103,K14104,K14105,K14106,K14107,K14108,K14109])
-	Ehb_hydrogenase	at_least(4, [K14110,K14111,K14112,K14113,K14114,K14115,K14116,K14117,K14118,K14119,K14120,K14121,K14122,K14123,K14124,K14125])
-	Fdo_hydrogenase	at_least(1, [K00123, K00124])
+	hydrogenotrophic	(((@Methanogen) & @ReductiveAcetylCoAWoodLjungdahl_Archaeal_MethylOnly & @TetrahydromethanopterinSMethyltransferase_MTRcomplex & ( @Frh_hydrogenase |@Mvh_hydrogenase |@Eha_hydrogenase |@Ehb_hydrogenase |@Fdo_hydrogenase |@FormateDehydrogenase_1|@FdhF|@FdhAB )) | ((tax(o__Methanoflorentales)|tax(g__Methanobacterium_A)|tax(g__Methanobacterium_C)|tax(g__Methanobacterium_E)|tax(g__Methanobacterium_F)|tax(g__Methanobacterium)|tax(g__Methanobrevibacter_A)|tax(g__Methanobrevibacter)|tax(g__Methanothermobacter_A)|tax(g__Methanothermobacter)|tax(g__Methanothermus)|tax(f__Methanobacteriaceae)|tax(g__Methanocella_A)|tax(g__Methanocella)|tax(g__Methanooceanicella)|tax(o__Methanococcales)|tax(o__Methanomicrobiales)|tax(g__Methanopyrus)|tax(o__Nezhaarchaeales)|tax(g__Methanolacinia)|tax(g__Methanobacterium_B)|tax(g__Methanobacterium_D)|tax(g__Methanosarcina)) & not(tax(g__Methanosphaera)))) & not((@Methanogen) & (tax(g__Methanocomedens_A)|tax(g__Methanocomedens_B)|tax(g__Methanogaster_A)|tax(g__Methanogaster_B)|tax(g__Methanoperedens_A)|tax(g__Methanoperedens)|tax(g__ANME-1-THS)|tax(g__ANME1a)|tax(g__G60ANME1)|tax(g__Methanophaga)|tax(g__Methanovorans)|tax(g__Methanomarinus)|tax(g__Methanoxibalbensis)|tax(g__Methanospirare)|tax(g__Kmv04)|tax(g__Methanogaster_C)|tax(g__Methanogaster_D)|tax(g__CAZCRM01)|tax(g__UBA10536)|tax(g__Methanoxibalbensis))) & not(tax(f__Methanotrichaceae))
+	ReductiveAcetylCoAWoodLjungdahl_Archaeal_MethylOnly	at_least(4, ( @FormylmethanofuranDehydrogenase, @Formylmethanofuran-Tetrahydromethanopterin-N-formyltransferase, @MethenyltetraydromethanopterinCyclohydrolase, @MethelenetetraydromethanopterinDehydrogenaseand510-MethenyltetrahydromethanopterinHydrogenase , @510-MethylenetetrahydromethanopterinReductase ))
+	TetrahydromethanopterinSMethyltransferase_MTRcomplex	at_least(2, (K00577,K00578,K00579,K00580,K00581,K00582,K00583,K00584))
+	Frh_hydrogenase	at_least(2, (K00440,K00441,K00442,K00443))
+	Mvh_hydrogenase	at_least(2, (K14126,K14127,K14128))
+	Eha_hydrogenase	at_least(4, (K14092,K14093,K14094,K14095,K14096,K14097,K14098,K14099,K14100,K14101,K14102,K14103,K14104,K14105,K14106,K14107,K14108,K14109))
+	Ehb_hydrogenase	at_least(4, (K14110,K14111,K14112,K14113,K14114,K14115,K14116,K14117,K14118,K14119,K14120,K14121,K14122,K14123,K14124,K14125))
+	Fdo_hydrogenase	at_least(1, (K00123, K00124))
 	FdhF	K22015
-	FdhAB	at_least(1, [K00125,K22516])
-	McrAor3999	[McrA | K00399]
+	FdhAB	at_least(1, (K00125,K22516))
+	McrAor3999	(McrA | K00399)
 
 	acetoclastic	"@Methanogen
-					& at_least(1, [K00193,K00194,K00197,K00198])
-					& [
-						[K00925&K00625]
+					& at_least(1, (K00193,K00194,K00197,K00198))
+					& (
+						(K00925&K00625)
 						|
 						K01895
-					]
-					& [tax(g__Methanosarcina)|tax(f__Methanotrichaceae)]
+					)
+					& (tax(g__Methanosarcina)|tax(f__Methanotrichaceae))
 					& not(
 						@Methanogen
-						& [tax(g__Methanocomedens_A)|tax(g__Methanocomedens_B)|tax(g__Methanogaster_A)|tax(g__Methanogaster_B)|tax(g__Methanoperedens_A)|tax(g__Methanoperedens)|tax(g__ANME-1-THS)|tax(g__ANME1a)|tax(g__G60ANME1)|tax(g__Methanophaga)|tax(g__Methanovorans)|tax(g__Methanomarinus)|tax(g__Methanoxibalbensis)|tax(g__Methanospirare)|tax(g__Kmv04)|tax(g__Methanogaster_C)|tax(g__Methanogaster_D)|tax(g__CAZCRM01)|tax(g__UBA10536)|tax(g__Methanoxibalbensis)]
+						& (tax(g__Methanocomedens_A)|tax(g__Methanocomedens_B)|tax(g__Methanogaster_A)|tax(g__Methanogaster_B)|tax(g__Methanoperedens_A)|tax(g__Methanoperedens)|tax(g__ANME-1-THS)|tax(g__ANME1a)|tax(g__G60ANME1)|tax(g__Methanophaga)|tax(g__Methanovorans)|tax(g__Methanomarinus)|tax(g__Methanoxibalbensis)|tax(g__Methanospirare)|tax(g__Kmv04)|tax(g__Methanogaster_C)|tax(g__Methanogaster_D)|tax(g__CAZCRM01)|tax(g__UBA10536)|tax(g__Methanoxibalbensis))
 						)"
 	ACS_CODH_complex	at_least(1, @ACS_CODH)
 	ACS_CODH	K00193,K00194,K00197,K00198
@@ -240,7 +240,7 @@
 	Ack_Pta	K00925 & K00625
 	AcetylCoASynthetase	K01895
 
-	methylotroph	[[@Methanogen & at_least(1, [K04480,K14083,K16176,K16178,K25220,K16954,K25600,K25916,K26847])] | [tax(g__Methanobacterium_B)|tax(g__Methanobacterium_D)|tax(g__Methanosarcina)|tax(g__Methanodesulfokora)|tax(g__Methanosphaera)|tax(o__Methanomethylicales)|tax(c__Methanonatronarchaeia)|tax(g__Methanolobus)|tax(g__Methanomethylovorans)|tax(g__Methanohalobium)|tax(g__Methanohalophilus)|tax(g__Methanosalsum)|tax(g__Methermicoccus)|tax(g__Methanococcoides)|tax(g__Methanolapillus)|tax(g__MTP4)|tax(g__Methanimicrococcus)|tax(g__Methanofrustulum)|tax(o__Methanofastidiosales)|tax(o__Methanomassiliicoccales)|tax(f__Methanonatronarchaeaceae)]] & not(@Methanogen & [tax(g__Methanocomedens_A)|tax(g__Methanocomedens_B)|tax(g__Methanogaster_A)|tax(g__Methanogaster_B)|tax(g__Methanoperedens_A)|tax(g__Methanoperedens)|tax(g__ANME-1-THS)|tax(g__ANME1a)|tax(g__G60ANME1)|tax(g__Methanophaga)|tax(g__Methanovorans)|tax(g__Methanomarinus)|tax(g__Methanoxibalbensis)|tax(g__Methanospirare)|tax(g__Kmv04)|tax(g__Methanogaster_C)|tax(g__Methanogaster_D)|tax(g__CAZCRM01)|tax(g__UBA10536)|tax(g__Methanoxibalbensis)])
+	methylotroph	((@Methanogen & at_least(1, (K04480,K14083,K16176,K16178,K25220,K16954,K25600,K25916,K26847))) | (tax(g__Methanobacterium_B)|tax(g__Methanobacterium_D)|tax(g__Methanosarcina)|tax(g__Methanodesulfokora)|tax(g__Methanosphaera)|tax(o__Methanomethylicales)|tax(c__Methanonatronarchaeia)|tax(g__Methanolobus)|tax(g__Methanomethylovorans)|tax(g__Methanohalobium)|tax(g__Methanohalophilus)|tax(g__Methanosalsum)|tax(g__Methermicoccus)|tax(g__Methanococcoides)|tax(g__Methanolapillus)|tax(g__MTP4)|tax(g__Methanimicrococcus)|tax(g__Methanofrustulum)|tax(o__Methanofastidiosales)|tax(o__Methanomassiliicoccales)|tax(f__Methanonatronarchaeaceae))) & not(@Methanogen & (tax(g__Methanocomedens_A)|tax(g__Methanocomedens_B)|tax(g__Methanogaster_A)|tax(g__Methanogaster_B)|tax(g__Methanoperedens_A)|tax(g__Methanoperedens)|tax(g__ANME-1-THS)|tax(g__ANME1a)|tax(g__G60ANME1)|tax(g__Methanophaga)|tax(g__Methanovorans)|tax(g__Methanomarinus)|tax(g__Methanoxibalbensis)|tax(g__Methanospirare)|tax(g__Kmv04)|tax(g__Methanogaster_C)|tax(g__Methanogaster_D)|tax(g__CAZCRM01)|tax(g__UBA10536)|tax(g__Methanoxibalbensis)))
 	mtxB	K04480| K14083 |K16176 | K16178 |K25220 | K16954
 
 	AerobicMethanotroph	@TRUEPmoA | @mmoX
@@ -248,17 +248,17 @@
 	TRUEPmoA	pmoa_alpha_1 | pmoa_alpha_2 | pmoa_crenothrix | pmoa_gamma | pmoa_methyl_eth | pmoa_methylomirabilis | pmoa_verr | pmoa_actinobacteria_chloroflexota
 	mmoX	K16157
 
-	anaerobic-methanotrophic-Archaea	@Methanogen & [tax(g__Methanocomedens_A)|tax(g__Methanocomedens_B)|tax(g__Methanogaster_A)|tax(g__Methanogaster_B)|tax(g__Methanoperedens_A)|tax(g__Methanoperedens)|tax(g__ANME-1-THS)|tax(g__ANME1a)|tax(g__G60ANME1)|tax(g__Methanophaga)|tax(g__Methanovorans)|tax(g__Methanomarinus)|tax(g__Methanoxibalbensis)|tax(g__Methanospirare)|tax(g__Kmv04)|tax(g__Methanogaster_C)|tax(g__Methanogaster_D)|tax(g__CAZCRM01)|tax(g__UBA10536)|tax(g__Methanoxibalbensis)]
+	anaerobic-methanotrophic-Archaea	@Methanogen & (tax(g__Methanocomedens_A)|tax(g__Methanocomedens_B)|tax(g__Methanogaster_A)|tax(g__Methanogaster_B)|tax(g__Methanoperedens_A)|tax(g__Methanoperedens)|tax(g__ANME-1-THS)|tax(g__ANME1a)|tax(g__G60ANME1)|tax(g__Methanophaga)|tax(g__Methanovorans)|tax(g__Methanomarinus)|tax(g__Methanoxibalbensis)|tax(g__Methanospirare)|tax(g__Kmv04)|tax(g__Methanogaster_C)|tax(g__Methanogaster_D)|tax(g__CAZCRM01)|tax(g__UBA10536)|tax(g__Methanoxibalbensis))
 
 	NOxorRed	@ProbableNarNxr & not(@NitriteOxidoreductase) & not(@NarNitrateReductase)
 
-	AmmoniaMethaneOxidizer	[@ProbableAmmoniaMonooxygenase | @ProbablePmoA] & not(@AerobicAmmoniaOxidizer) & not(@AerobicMethanotroph)
+	AmmoniaMethaneOxidizer	(@ProbableAmmoniaMonooxygenase | @ProbablePmoA) & not(@AerobicAmmoniaOxidizer) & not(@AerobicMethanotroph)
 
 	ProbIronReduction	not(@IronReduction) & (@hemeCount | @IronReductionGenes | @MtrAB_noC | @ExtCytOnly | @OmcSZ | @FLEET)
 	MtrAB_noC	MtrA & MtrB_TIGR03509 & not(MtrC_TIGR03507)
-	ExtCytOnly	ExtA_pcc_cyt & [ExtC_pcc_lp_cyt | ExtD_pcc_lp_cyt]
+	ExtCytOnly	ExtA_pcc_cyt & (ExtC_pcc_lp_cyt | ExtD_pcc_lp_cyt)
 	OmcSZ	OmcS | OmcZ
-	FLEET	FmnA & at_least(2, [FmnB, DmkA, DmkB, EetA, EetB, PplA, Ndh2])
+	FLEET	FmnA & at_least(2, (FmnB, DmkA, DmkB, EetA, EetB, PplA, Ndh2))
 	hemeCount	@NotNitrateReductaseFilter -> filter_compare(heme_regulatory_motif_count, >=, 4) -> count_rows(>=, 3)
 	NotNitrateReductaseFilter	not(@NitrateReductaseFilter)
 	NitrateReductaseFilter	"filter_contains(kegg_description,""nitrate reductase"") | filter_contains(kofam_description,""nitrate reductase"")"
@@ -305,20 +305,20 @@
 	N-Acetylglucosamine	K00884
 	Fucose	K00879|K01628
 
-	Ethanol	[[K00001|K00121|K13953]]|[[K00001|K04072]&[K00128|K00149]&K01895]
+	Ethanol	((K00001|K00121|K13953))|((K00001|K04072)&(K00128|K00149)&K01895)
 	Methanol	K14028|K14029|K23995
 
 	Superoxide	K04564 | K04565
 	Peroxide-catalase	K03781 | K03782 | K05910 | K00432
 	Peroxide-peroxiredoxin	K03386
 
-	C-P-Lyase-Complex	at_least(3, [K06166, K06165,  K06164,  K06163, K05781, K05780, K06162])
+	C-P-Lyase-Complex	at_least(3, (K06166, K06165,  K06164,  K06163, K05781, K05780, K06162))
 	Organic-P-Mineralization	K07093 | K01077 | K09474 | K01078 | K03788
 	Phytase	K01093 | K01083
 	Inorganic-P-Solubilization	K01514 | K01507 | K06137 | K00117
 	High-affinity-Pi-uptake	K02040 & K02037 & K02038 & K02036
 
-	Urease	[K01428&K01429&K01430]
+	Urease	(K01428&K01429&K01430)
 
 	ArsenicResistanceBroad	K03893 | K03325 | K11811 | K07089
 	ArsenateReductionDetox	K00537 | K03741
@@ -326,18 +326,18 @@
 	ArseniteOxidation	K08355 & K08356
 	RespiratoryArsenateReduction	K28466 & K28467
 	ArsenicMethylation	K07755
-	ArsenateReductionPotential	K00537 | K03741 | [K28466 & K28467]
+	ArsenateReductionPotential	K00537 | K03741 | (K28466 & K28467)
 
 	MercuryReduction	K00520 | merA
-	MercuryExport 	[K08363 | K19058 | K19059] | [merC | merE | merF]
+	MercuryExport 	(K08363 | K19058 | K19059) | (merC | merE | merF)
 	MercuryMethylation	HgcA
 	OrganomercuryDegradation	K00221
 
 	GeneralHeavyMetalEfflux 	@CopperEfflux | @CadmiumZincEfflux | @DivalentMetalEfflux | @NickelCobaltEfflux | @CobaltZincCadmiumEfflux | @SilverEfflux | @ChromateEfflux
-	CopperEfflux	K17686 | K01533 | [K07787 & K07798 & K07796] | copA | copB
+	CopperEfflux	K17686 | K01533 | (K07787 & K07798 & K07796) | copA | copB
 	CadmiumZincEfflux	K01534 | zntA-yhhO
-	DivalentMetalEfflux	[K15726 | czcA] & [K15727 | czcB] & [K15725 | czcC]
-	NickelCobaltEfflux	K08970 | [K11326 & K11327 & K11331]
+	DivalentMetalEfflux	(K15726 | czcA) & (K15727 | czcB) & (K15725 | czcC)
+	NickelCobaltEfflux	K08970 | (K11326 & K11327 & K11331)
 	CobaltZincCadmiumEfflux	K16264 | zitB-ybgR
 	ChromateEfflux	K07240
 	SilverResistance	silF | silE
@@ -354,26 +354,26 @@
 	ExtracellularMetallo	M04 | M09 | M10 | M12 | M36
 	ExtracellularSerine	S01 | S08 | S53
 
-	EpsProduction	at_least(2, [K20997, K21001, K21154, K25902, K25904, K25906, K25205, K21461])
-	QuorumSensing	[[K13060 | K13061] & [K18304 | K18099]] | K07173 | at_least(2, [K10555, K10556, K10557, K10558])
-	Motility	[K02410 | K02411] & at_least(3, [K02406, K02407, K02400, K02408, K02409, K02412, K02416, K02417, K02386, K02387, K02391, K02393, K02404, K02405])
+	EpsProduction	at_least(2, (K20997, K21001, K21154, K25902, K25904, K25906, K25205, K21461))
+	QuorumSensing	((K13060 | K13061) & (K18304 | K18099)) | K07173 | at_least(2, (K10555, K10556, K10557, K10558))
+	Motility	(K02410 | K02411) & at_least(3, (K02406, K02407, K02400, K02408, K02409, K02412, K02416, K02417, K02386, K02387, K02391, K02393, K02404, K02405))
 
-	IonBalance-saltinpotential	[K01546 & K01547] | [K05565 & at_least(3, [K05566, K05567, K05568, K05569, K05570, K05571])] | [K03499 & K03498]
-	GlycineBetaineSynthesis	[[K00108 | K11440] & K00130] | [K18896 & K18897]
+	IonBalance-saltinpotential	(K01546 & K01547) | (K05565 & at_least(3, (K05566, K05567, K05568, K05569, K05570, K05571))) | (K03499 & K03498)
+	GlycineBetaineSynthesis	((K00108 | K11440) & K00130) | (K18896 & K18897)
 	EctoineSynthesis	K06718 & K00836 & K06720
-	TrehaloseSynthesis	[K00697 & K01087] | [K01236 & K06044] | K05343
-	MannitolSynthesis	[K00009 & K19270]
-	GlycosylatedSynthesis	[K03692 & K05978] | [K05947 & K07026] | K18818
+	TrehaloseSynthesis	(K00697 & K01087) | (K01236 & K06044) | K05343
+	MannitolSynthesis	(K00009 & K19270)
+	GlycosylatedSynthesis	(K03692 & K05978) | (K05947 & K07026) | K18818
 	SugarDerivedCompatibleSoluteSynthesis	@TrehaloseSynthesis | @MannitolSynthesis |@GlycosylatedSynthesis
-	MethylatedCompatibleSoluteTransport	K02168 | K03451 | K05245 | K03762 | K05020 | [K02000 & K02001 & K02002] | at_least(2, [K05845, K05846, K05847]) | at_least(2, [K10036, K10037, K10038])
-	EctoineTransport	at_least(2, [K02028, K02029, K02030])
-	SugarDerivedTransport	at_least(2, [K10227, K10228, K10229, K10230]) | at_least(2, [K02783, K02781, K02782]) | K02798 | at_least(2, [K10109, K10110, K10111]) | K17314
+	MethylatedCompatibleSoluteTransport	K02168 | K03451 | K05245 | K03762 | K05020 | (K02000 & K02001 & K02002) | at_least(2, (K05845, K05846, K05847)) | at_least(2, (K10036, K10037, K10038))
+	EctoineTransport	at_least(2, (K02028, K02029, K02030))
+	SugarDerivedTransport	at_least(2, (K10227, K10228, K10229, K10230)) | at_least(2, (K02783, K02781, K02782)) | K02798 | at_least(2, (K10109, K10110, K10111)) | K17314
 
 	Tetracycline-inactivation	K18221 | `tetracycline inactivation enzyme`
-	Tetracycline-efflux	[3000183  |  3000182  |  3000181  |  3000179  |  3000178  |  3000177  |  3000175  |  3000174  |  3000173  |  3000168  |  3000167  |   3000166  |  3000165  |  3007838  |  3007494  |  3007493  |  3007492  |  3004441  |  3005006  |  3003196  |  3000573  |  3000572  |  3000569  |  3000567  |  3000566  |  3000565  |  3000478  |  3000476  |  3000561  |  3002893  |  3002892]  |  [3003981 & 3003980]  |  [3004036 & 3004035]  |  [3004033 & 3004032]
+	Tetracycline-efflux	(3000183  |  3000182  |  3000181  |  3000179  |  3000178  |  3000177  |  3000175  |  3000174  |  3000173  |  3000168  |  3000167  |   3000166  |  3000165  |  3007838  |  3007494  |  3007493  |  3007492  |  3004441  |  3005006  |  3003196  |  3000573  |  3000572  |  3000569  |  3000567  |  3000566  |  3000565  |  3000478  |  3000476  |  3000561  |  3002893  |  3002892)  |  (3003981 & 3003980)  |  (3004036 & 3004035)  |  (3004033 & 3004032)
 	Tetracycline-protection	3000195  | 3007124 | 3000194 | 3000193 | 3000192 | 3000191 | 3007123 | 3007122 | 3007121 | 3007120 | 3007119 | 3000190 | 3000186 | 3004576 | 3000556 | 3000197 | 3000196
 	Beta-lactam-inactivation	`KPC beta-lactamase` | `PER beta-lactamase` | `CMY beta-lactamase` | `GES beta-lactamase` | `IMP beta-lactamase` | `NDM beta-lactamase` | `VIM beta-lactamase` | `OXA-48-like beta-lactamase` | `CblA beta-lactamase` | `CepA beta-lactamase` | `CfxA beta-lactamase` | `DHA beta-lactamase` | `FOX beta-lactamase` | `MIR beta-lactamase` | `VEB beta-lactamase` | `ACC beta-lactamase` | `BEL beta-lactamase` | `TEM beta-lactamase` | `LAP beta-lactamase` | `MOX beta-lactamase` | `OXA-1-like beta-lactamase` | `OXA-10-like beta-lactamase` | `OXA-2-like beta-lactamase` | `ROB beta-lactamase` | `SHV beta-lactamase` | `CARB beta-lactamase` | `OXA-5-like beta-lactamase` | `OXA-9-like beta-lactamase` | `CTX-M beta-lactamase` | `OXY beta-lactamase` | `EC beta-lactamase` | 3004290 | 3000621 | 3008823
-	Multi-drug-efflux	[3003034 & 3003033 & 3003039]  |  [3003034 & 3003033 & 3000379]  |  [3000377 & 3000378 & 3000379]  |  3000384  |  [3000499 & 3000502 & 3000237]  |  [3000783 & 3000784 & 3000785]  |  [3000795 & 3000796 & 3000237]  |  [3000800 & 3000801 & 3000802]  |  3000815 | `major facilitator superfamily (MFS) antibiotic efflux pump` | `resistance-nodulation-cell division (RND) antibiotic efflux pump` | `small multidrug resistance (SMR) antibiotic efflux pump`
+	Multi-drug-efflux	(3003034 & 3003033 & 3003039)  |  (3003034 & 3003033 & 3000379)  |  (3000377 & 3000378 & 3000379)  |  3000384  |  (3000499 & 3000502 & 3000237)  |  (3000783 & 3000784 & 3000785)  |  (3000795 & 3000796 & 3000237)  |  (3000800 & 3000801 & 3000802)  |  3000815 | `major facilitator superfamily (MFS) antibiotic efflux pump` | `resistance-nodulation-cell division (RND) antibiotic efflux pump` | `small multidrug resistance (SMR) antibiotic efflux pump`
 	Aminoglycoside-inactivation	`aminoglycoside bifunctional resistance protein` | `APH(3')` | `APH(3'')` | `APH(2'')` | `APH(6)` | `APH(9)` | `APH(7'')` | `APH(4)` | `AAC(3)` | `AAC(6')` | `ANT(3'')` | `ANT(9)` | 3002601
 	Aminoglycoside-alteration	`16S rRNA methyltransferase (G1405)`|  `16S rRNA methyltransferase (A1408)`
 	Aminoglycoside-efflux	3000491  |  3003841

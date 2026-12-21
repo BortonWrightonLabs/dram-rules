@@ -5,6 +5,7 @@ import functools
 import json
 import logging
 import operator
+import re
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -269,8 +270,8 @@ def walk(expr: Expr):
         yield from walk(child)
 
 
-def _bracketed(part: Expr) -> str:
-    return f"[{part}]" if isinstance(part, (Combination, PipeChain)) else str(part)
+def _parenthesized(part: Expr) -> str:
+    return f"({part})" if isinstance(part, (Combination, PipeChain)) else str(part)
 
 
 @dataclass(frozen=True)
@@ -304,7 +305,7 @@ class Alias(Expr):
 
 @dataclass(frozen=True)
 class Scoped(Expr):
-    """`columns@[part]`: every Gene ID in `part` without columns of its own
+    """`columns@(part)`: every Gene ID in `part` without columns of its own
     counts only hits in `columns`. Removed when compiling."""
 
     columns: tuple[str, ...]
@@ -317,7 +318,7 @@ class Scoped(Expr):
         return Scoped(self.columns, children[0])
 
     def __str__(self):
-        return f"{SCOPE_SEPARATOR.join(self.columns)}@[{self.part}]"
+        return f"{SCOPE_SEPARATOR.join(self.columns)}@({self.part})"
 
 
 @dataclass(frozen=True)
@@ -436,7 +437,7 @@ class Combination(Expr):
         return type(self)(tuple(children))
 
     def __str__(self):
-        return self.separator.join(_bracketed(p) for p in self.parts)
+        return self.separator.join(_parenthesized(p) for p in self.parts)
 
 
 class And(Combination):
@@ -490,7 +491,7 @@ class PipeChain(Expr):
         return PipeChain(tuple(children))
 
     def __str__(self):
-        return " -> ".join(_bracketed(p) for p in self.parts)
+        return " -> ".join(_parenthesized(p) for p in self.parts)
 
 
 @dataclass(frozen=True)
@@ -600,7 +601,7 @@ class ASTTransformer(Transformer):
         return Or(parts=tuple(items))
 
     def group(self, items):
-        # square brackets are just grouping, not a node
+        # parentheses are just grouping, not a node
         assert len(items) == 1, "Grouping isn't supposed to change number of items"
         return items[0]
 
@@ -649,16 +650,20 @@ def _parse_rule_expr(parser: Lark, expr_str: str) -> Expr:
     except RuleError as e:  # raised by ASTTransformer while parsing
         raise RuleError(f"{e} in rule: {expr_str}") from None
     except LarkError as e:
-        n_left_b = expr_str.count("[")
-        n_right_b = expr_str.count("]")
-        if n_left_b != n_right_b:
+        # Brackets and parentheses inside quotes or backticks are text, not syntax.
+        syntax = re.sub(r'"(?:[^"\\]|\\.)*"|`(?:[^`\\]|\\.)*`', "", expr_str)
+        if "[" in syntax or "]" in syntax:
             raise RuleError(
-                f"Possible mismatched brackets in rule expression: {expr_str}"
+                f"Square brackets `[...]` are not rule syntax. Use parentheses `(...)` instead, as in `at_least(2, (A, B, C))` or `(A | B) & C`: {expr_str}"
+            ) from e
+        if syntax.count("(") != syntax.count(")"):
+            raise RuleError(
+                f"Possible mismatched parentheses in rule expression: {expr_str}"
             ) from e
         if expr_str.count("&") > 0 and expr_str.count("|") > 0:
-            # both used; likely missing brackets
+            # both used; likely missing parentheses
             raise RuleError(
-                f"Possible ambiguous use of '&' or '|' without surrounding brackets `[ ]`. Check that you don't have a situation like `A | B & C` or `A & B | C`. These are generally not allowed because they can be ambiguous. These should be written as `[A | B] & C` or `A | [B & C]`: {expr_str}."
+                f"Possible ambiguous use of '&' or '|' without surrounding parentheses `( )`. Check that you don't have a situation like `A | B & C` or `A & B | C`. These are generally not allowed because they can be ambiguous. These should be written as `(A | B) & C` or `A | (B & C)`: {expr_str}."
             ) from e
         if hasattr(e, "get_context"):
             logger.error(e.get_context(expr_str))
@@ -902,7 +907,7 @@ class RuleCompiler:
     ) -> None:
         """Catch a choice word passed positionally to an optional choice
         parameter that comes later, e.g. the earlier form
-        at_least(2, PRESENCE, [...]). Otherwise the word would be read as the
+        at_least(2, PRESENCE, (...)). Otherwise the word would be read as the
         argument in that position (here a gene named PRESENCE)."""
         for position, raw in enumerate(call.args):
             word = _word(raw)
@@ -1073,7 +1078,7 @@ class CompiledRules:
                 rule = compiler.compile_rule(expand_macros(expr, definitions))
                 rules_compiled[name] = rule
                 features_by_rules[name] = gene_ids(rule)
-                # By value, so a column (written, or from `col@[...]`) can't
+                # By value, so a column (written, or from `col@(...)`) can't
                 # hide an alias name missing its '@'.
                 values = {n.value for n in walk(rule) if isinstance(n, Name)}
                 _check_not_alias_names(values, definitions)
@@ -1657,7 +1662,7 @@ class Evaluator:
         raise RuleError(f"{expr} is not a row filter")
 
     def gene_set(self, expr: Expr) -> GeneSet:
-        """The parts of a gene set: `[a, b]`, `[a | b]`, or a single part."""
+        """The parts of a gene set: `(a, b)`, `(a | b)`, or a single part."""
         parts = expr.parts if isinstance(expr, (Steps, Or)) else (expr,)
         counts = np.stack(
             [np.asarray(self.evaluate(p), dtype=float) for p in parts], axis=1

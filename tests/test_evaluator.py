@@ -162,14 +162,14 @@ def test_matching_is_plain_text_unless_regex():
 def test_at_least_counts_adds_up_hits(mode):
     # K1 hit 3 times in g1; K2 absent everywhere.
     present_map = {"K1": np.array([3.0, 1.0]), "K2": np.array([0.0, 0.0])}
-    assert evaluate(f"at_least(2, [K1 | K2], mode={mode})", present_map) == [
+    assert evaluate(f"at_least(2, (K1 | K2), mode={mode})", present_map) == [
         True,
         False,
     ]
 
 
 @pytest.mark.parametrize(
-    "rule", ["at_least(2, [K1 | K2])", "at_least(2, [K1, K2], mode=presence)"]
+    "rule", ["at_least(2, (K1 | K2))", "at_least(2, (K1, K2), mode=presence)"]
 )
 def test_at_least_presence_counts_distinct_parts(rule):
     present_map = {"K1": np.array([3.0, 1.0]), "K2": np.array([0.0, 1.0])}
@@ -178,8 +178,8 @@ def test_at_least_presence_counts_distinct_parts(rule):
 
 def test_percent():
     present_map = {"K1": np.array([1.0, 1.0]), "K2": np.array([0.0, 1.0])}
-    assert evaluate("percent(100, [K1, K2])", present_map) == [False, True]
-    assert evaluate("percent(50, [K1 | K2])", present_map) == [True, True]
+    assert evaluate("percent(100, (K1, K2))", present_map) == [False, True]
+    assert evaluate("percent(50, (K1 | K2))", present_map) == [True, True]
 
 
 # --- coverage (rule_options) ---------------------------------------------------
@@ -202,7 +202,7 @@ def coverage_output(rule: str, mode: str, present_map) -> pl.DataFrame:
 def test_coverage_steps_counts_steps_not_hits():
     # Two steps; K1 has 3 hits in g1 but is still one step.
     out = coverage_output(
-        "K1, [K2 | K3]",
+        "K1, (K2 | K3)",
         "steps",
         {"K1": np.array([3.0, 0.0]), "K2": np.array([0.0, 0.0])},
     )
@@ -213,7 +213,7 @@ def test_coverage_steps_counts_steps_not_hits():
 
 def test_coverage_subunits_counts_top_level_and_parts():
     out = coverage_output(
-        "K1 & [K2 | K3] & K4",
+        "K1 & (K2 | K3) & K4",
         "subunits",
         {"K1": np.array([1.0, 0.0]), "K3": np.array([1.0, 1.0])},
     )
@@ -271,19 +271,19 @@ def test_group_mixing_coverage_settings_is_an_error():
         ),
         ("K1 & filter_contains(desc, x)", "mixes row filters and per-sample values"),
         (
-            "filter_contains(desc, x) -> percent(50, [K1])",
+            "filter_contains(desc, x) -> percent(50, (K1))",
             "doesn't read annotation rows",
         ),
         ("filter_contains(desc, x) -> filter_contains(desc, y)", "can't end a pipe"),
-        ("percent(fifty, [K1])", "expects an integer"),
-        ("at_least(2, [K1], mode=SOME)", "expects one of PRESENCE, COUNTS"),
+        ("percent(fifty, (K1))", "expects an integer"),
+        ("at_least(2, (K1), mode=SOME)", "expects one of PRESENCE, COUNTS"),
         ("count_rows(ge, 1)", "use >="),
-        ("at_least(2, [K1], nope=1)", "unknown keyword"),
-        ("at_least(2, [K1], COUNTS, 4)", "too many arguments"),
+        ("at_least(2, (K1), nope=1)", "unknown keyword"),
+        ("at_least(2, (K1), COUNTS, 4)", "too many arguments"),
         ("at_least(2)", "missing argument 'genes'"),
-        ("at_lest(2, [K1])", "Did you mean at_least"),
+        ("at_lest(2, (K1))", "Did you mean at_least"),
         (
-            "at_least(2, PRESENCE, [K1, K2])",
+            "at_least(2, PRESENCE, (K1, K2))",
             "write it as mode=PRESENCE after the other arguments",
         ),
         ("path_steps(K1, K2)", 'rule_options {"coverage":"steps"}'),
@@ -293,18 +293,18 @@ def test_group_mixing_coverage_settings_is_an_error():
             "filter_compare(col, >=, 4) -> count_rows(>=, 3)",
         ),
         ("column_sum_values(x,ge,10)", "sum_column(col, >=, 10)"),
-        ("at_least(n=2, [K1])", "positional argument"),
+        ("at_least(n=2, (K1))", "positional argument"),
         # Columns never searched for Gene IDs.
         ("rank@K1", "rank@K1 can never match: rank never holds Gene IDs"),
-        ("at_least(1, [K1, genome@K1])", "genome never holds Gene IDs"),
+        ("at_least(1, (K1, genome@K1))", "genome never holds Gene IDs"),
         ("query_id@K1 | K2", "query_id never holds Gene IDs"),
         ("kegg_id+rank@K1", "rank never holds Gene IDs"),
-        ("genome@[K1 & K2]", "genome@[K1 & K2] can never match"),
+        ("genome@(K1 & K2)", "genome@(K1 & K2) can never match"),
         # Gene groups test one gene.
         ("{K1, K2}", "steps (',') can't be inside {...}"),
         ("{K1 & count_rows(>=, 1)}", "count_rows(>=, 1) can't be inside {...}"),
-        ("{at_least(1, [K1, K2])}", "can't be inside {...}"),
-        ("{K1 & percent(50, [K2])}", "percent(50, K2) can't be inside {...}"),
+        ("{at_least(1, (K1, K2))}", "can't be inside {...}"),
+        ("{K1 & percent(50, (K2))}", "percent(50, K2) can't be inside {...}"),
         ("{K1 -> count_rows(>=, 1)}", "can't be inside {...}"),
         ("rank@{K1 & K2}", "never holds Gene IDs"),
         ("{filter_contains(desc, x)} -> count_rows(>=, 1)", "per-sample"),
@@ -337,7 +337,7 @@ def test_errors_inside_aliases_name_the_alias_chain():
         compile_sheet(
             ["r", None, None],
             [None, "Outer", "Inner"],
-            ["@Outer", "not(@Inner)", "percent(fifty, [K1])"],
+            ["@Outer", "not(@Inner)", "percent(fifty, (K1))"],
         )
     assert str(error.value).startswith(
         "Alias '@Outer': in @Inner: percent() argument 'n' expects an integer, got fifty"
@@ -346,7 +346,7 @@ def test_errors_inside_aliases_name_the_alias_chain():
 
 def test_gene_ids_are_collected_from_sub_rules_only():
     compiled = compile_rule(
-        "at_least(2, [K1 | K2], mode=COUNTS) & percent(50, [K3, K4])"
+        "at_least(2, (K1 | K2), mode=COUNTS) & percent(50, (K3, K4))"
     )
     assert compiled.features_by_rules["r"] == {"K1", "K2", "K3", "K4"}
 
@@ -385,7 +385,7 @@ def test_user_functions_file(tmp_path):
         "K2": np.array([1.0, 0.0]),
         "K3": np.array([0.0, 0.0]),
     }
-    assert evaluate("majority([K1, K2, K3])", present_map, function_files=[path]) == [
+    assert evaluate("majority((K1, K2, K3))", present_map, function_files=[path]) == [
         True,
         False,
     ]
@@ -408,7 +408,7 @@ def test_user_functions_file(tmp_path):
     # Loading a file registers its functions for that run only.
     assert "majority" not in default_functions
     with pytest.raises(RuleError, match="Unknown function 'majority'"):
-        compile_rule("majority([K1, K2, K3])")
+        compile_rule("majority((K1, K2, K3))")
 
 
 def test_user_function_clashing_with_builtin(tmp_path):
@@ -536,17 +536,17 @@ def test_rejected_function_definitions(tmp_path, code, message):
         ),
         (
             "def anyof(genes: GeneSet) -> PerSample:\n    return genes.present.any()",
-            "anyof([K1, K2])",
+            "anyof((K1, K2))",
             "returned a single value (np.True_); expected one value per sample (an array of length 2)",
         ),
         (
             "def words(genes: GeneSet) -> PerSample:\n    return np.array(['yes', 'no'])",
-            "words([K1, K2])",
+            "words((K1, K2))",
             "returned values of type <U3; expected numbers or True/False",
         ),
         (
             "def ratio(genes: GeneSet) -> PerSample:\n    return np.array([1.0, np.nan])",
-            "not(ratio([K1, K2]))",
+            "not(ratio((K1, K2)))",
             "returned NaN for sample g2; expected numbers or True/False",
         ),
     ],
@@ -582,7 +582,7 @@ def test_not_takes_the_kind_of_its_argument():
 
 def test_given_registry_is_used_even_if_empty():
     with pytest.raises(RuleError, match="Unknown function 'percent'"):
-        compile_rule("percent(50, [K1])", functions=FunctionRegistry())
+        compile_rule("percent(50, (K1))", functions=FunctionRegistry())
 
 
 def test_user_function_returning_wrong_shape(tmp_path):
@@ -598,7 +598,7 @@ def test_user_function_returning_wrong_shape(tmp_path):
         """,
     )
     with pytest.raises(RuleError, match="expected one value per sample"):
-        evaluate("broken([K1])", function_files=[path])
+        evaluate("broken((K1))", function_files=[path])
 
 
 # --- missing columns and rule_options ------------------------------------------
@@ -629,8 +629,8 @@ NO_TAXONOMY = ANNOTATIONS.drop("taxonomy")
         # A missing column stays missing under `not`, `&` and in gene lists.
         "not(tax(Bacteria))",
         "K1 & tax(Bacteria)",
-        "at_least(1, [K1, tax(Bacteria)])",
-        "[filter_contains(nope, x) | filter_contains(gone, x)] -> count_rows(>=, 1)",
+        "at_least(1, (K1, tax(Bacteria)))",
+        "(filter_contains(nope, x) | filter_contains(gone, x)) -> count_rows(>=, 1)",
     ],
 )
 def test_missing_column_omits_the_rule(rule, caplog):
@@ -647,7 +647,7 @@ def test_missing_column_omits_the_rule(rule, caplog):
         ("not(K1 | tax(Archaea))", [False, True]),
         (
             (
-                "[filter_contains(nope, x) | filter_contains(desc, other)]"
+                "(filter_contains(nope, x) | filter_contains(desc, other))"
                 " -> count_rows(>=, 1)"
             ),
             [True, True],
@@ -901,7 +901,7 @@ def test_rule_without_a_group_is_an_error_naming_it():
     ("rule", "reads"),
     [
         ("K00399 & K00400", False),
-        ("percent(50, [K00399, K00400])", False),
+        ("percent(50, (K00399, K00400))", False),
         ("count_rows(>=, 1)", True),
         ("filter_contains(desc, x) -> count_rows(>=, 1)", True),
         ('K00399 & tax("Archaea")', True),
@@ -946,5 +946,5 @@ def test_scoping_reaches_gene_ids_in_variadic_arguments(tmp_path):
             return np.any(parts, axis=0)
         """,
     )
-    rule = compile_rule("a+b@[either(K1, kegg_id@K2)]", function_files=[path])
+    rule = compile_rule("a+b@(either(K1, kegg_id@K2))", function_files=[path])
     assert rule.features_by_rules["r"] == {"a+b@K1", "kegg_id@K2"}

@@ -64,7 +64,7 @@ between columns:
 
 ```text
 name	rule	long_name	group
-nitrate-reducer	[K00370 & K00371] | [K02567 & K02568]	Nitrate reduction	Nitrogen
+nitrate-reducer	(K00370 & K00371) | (K02567 & K02568)	Nitrate reduction	Nitrogen
 nitrite-reducer	K00362 | K03385	Nitrite reduction	Nitrogen
 ```
 
@@ -160,7 +160,7 @@ yield a false result even when syntax is valid, and rules excluded by
 
 ```text
 name	alias	rule
-	NitrateReduction	[K00370 & K00371] | [K02567 & K02568]
+	NitrateReduction	(K00370 & K00371) | (K02567 & K02568)
 	NitriteReduction	K00362 | K03385
 	Methanogen	K00399
 ```
@@ -186,8 +186,8 @@ ferredoxin-complex	K00196 & K00197 & K00198	{"coverage":"subunits"}	Ferredoxin o
 
 ```text
 name	rule	rule_options	group
-carbon-pathway	"[K00192 | K00195],
-[K00193 & K00197 & K00194]"	{"coverage":"steps"}	Carbon
+carbon-pathway	"(K00192 | K00195),
+(K00193 & K00197 & K00194)"	{"coverage":"steps"}	Carbon
 ```
 
 ## Identifiers and Aliases
@@ -290,13 +290,13 @@ Several columns are joined by `+`: `fegenie_id+iron_id@MtrA` counts MtrA hits
 in either column, and a gene with MtrA in both counts once. A listed column the
 annotations lack is skipped; lacking them all leaves the rule out, as above.
 
-A column before a bracketed group scopes every Gene ID inside it, aliases'
+A column before a parenthesized group scopes every Gene ID inside it, aliases'
 Gene IDs included, so a whole rule or part of one can be a plain gene set:
 
 ```text
-amg_id@[K00370, K00371, K00374]
-fegenie_id+iron_id@[MtrA & MtrB] & K02588
-amg_id@[@NitrateReduction]
+amg_id@(K00370, K00371, K00374)
+fegenie_id+iron_id@(MtrA & MtrB) & K02588
+amg_id@(@NitrateReduction)
 kegg_id@(K00370 | mydb_id@K00370)
 ```
 
@@ -328,19 +328,18 @@ A & B & C
 A | B | C
 ```
 
-DRAM does not assign implicit precedence when `&` and `|` are mixed. Use square
-brackets to state the intended grouping:
+DRAM does not assign implicit precedence when `&` and `|` are mixed. Use
+parentheses to state the intended grouping:
 
 ```text
-[A & B] | C
-A | [B & C]
+(A & B) | C
+A | (B & C)
 ```
 
-Expressions such as `A | B & C` and `A & B | C` are invalid. Square brackets or
-parentheses group rule expressions: `[A | B] & C` and `(A | B) & C` are the
-same.
+Expressions such as `A | B & C` and `A & B | C` are invalid.
+Parentheses are the only way to group: square brackets are an error.
 
-`not(...)` negates its argument: `not([K02591 | K02586])` is true for samples
+`not(...)` negates its argument: `not(K02591 | K02586)` is true for samples
 with neither gene. It is part of the language, like `&` and `|`, so it also
 works on [row filters](#row-filters-and-pipes).
 
@@ -349,7 +348,7 @@ works on [row filters](#row-filters-and-pipes).
 Commas separate steps in a pathway or ordered set of evaluations:
 
 ```text
-[A & B], [C | D], E
+(A & B), (C | D), E
 ```
 
 Boolean operators describe alternatives or required features within a step;
@@ -364,8 +363,8 @@ A function is called with its name followed by arguments in parentheses. A
 name followed by `(` is always a function call, so functions need no prefix:
 
 ```text
-percent(50, [K00399, K00400, K00401])
-at_least(2, [Cyc2_repCluster1, Cyc2_repCluster2], mode=COUNTS)
+percent(50, (K00399, K00400, K00401))
+at_least(2, (Cyc2_repCluster1, Cyc2_repCluster2), mode=COUNTS)
 ```
 
 - Arguments are separated by commas. Optional arguments are given by keyword,
@@ -403,14 +402,14 @@ left.
   `count_rows`, `sum_column`, or `tax`. These functions can also be used
   without a pipe, in which case they see all of a sample's rows.
 - A pipe binds more loosely than `&` and `|`. To combine a pipe with other
-  terms, put it in brackets:
+  terms, put it in parentheses:
 
 ```text
 not(filter_contains(kegg_description, "nitrate reductase"))
     -> filter_compare(heme_regulatory_motif_count, >=, 4)
     -> count_rows(>=, 3)
 
-[filter_contains(kegg_description, "hydrogenase") -> count_rows(>=, 2)] & K00001
+(filter_contains(kegg_description, "hydrogenase") -> count_rows(>=, 2)) & K00001
 
 filter_contains(kegg_description, "cytochrome") & filter_compare(kegg_bitScore, >=, 100)
     -> count_rows(>=, 1)
@@ -424,7 +423,7 @@ convention, aliases that hold a row filter are named `...Filter`, such as
 ### Gene Groups
 
 Braces hold a group within **one gene**: `{...}` holds for a sample when at
-least one of its genes satisfies everything inside on its own. Square brackets
+least one of its genes satisfies everything inside on its own. Parentheses
 group within a sample, so `K00370 & EC:1.7.5.1` holds when two different genes
 carry the two ids, but `{K00370 & EC:1.7.5.1}` only when one gene carries both:
 
@@ -439,16 +438,16 @@ dbcan_id+dbcan_sub_ec@{GH126 & 3.2.1.1}
 
 - Inside braces, `&`, `|`, `not(...)`, aliases and `column@` mean what they
   mean outside, tested on each gene. `column@{...}` scopes every Gene ID inside,
-  as `column@[...]` does.
+  as `column@(...)` does.
 - [Row filters](#row-filters-and-pipes), and aliases holding one, test the same
   gene, so they mix freely with Gene IDs inside braces.
 - Steps (`,`), pipes, and functions that summarise a sample, such as
   `count_rows` or `at_least`, can't be inside braces; the sheet fails to load,
   naming the rule.
 - A group inside a group is the same gene: `{K1 & {K2 | K3}}` is
-  `{K1 & [K2 | K3]}`.
+  `{K1 & (K2 | K3)}`.
 - Outside, a gene group is used like a Gene ID: in `&`, `|`, steps, and
-  `at_least(n, [...], mode=COUNTS)`, where it counts the genes satisfying it.
+  `at_least(n, (...), mode=COUNTS)`, where it counts the genes satisfying it.
 - In `gene_ids_present` and Sample Abundance, a group counts only the Gene
   IDs that made it hold, on the genes it matched: `{not(K1)}` and a group of
   row filters only add none.
@@ -513,7 +512,7 @@ heatmap and tables instead report how much of the rule is present:
 
 ```text
 name	rule	rule_options	group
-M00001	[K00844 | K12407 | K00845], [K01810 | K06859], K01803	{"coverage":"steps"}	Module
+M00001	(K00844 | K12407 | K00845), (K01810 | K06859), K01803	{"coverage":"steps"}	Module
 M00150	K00244 & K00245 & K00246 & K00247	{"coverage":"subunits"}	Complex II
 ```
 
@@ -535,8 +534,9 @@ have already been converted.
 | --- | --- |
 | `path_steps(A, B, C)` | `A, B, C` with `rule_options` `{"coverage":"steps"}` |
 | `path_subunits(A & B & C)` | `A & B & C` with `rule_options` `{"coverage":"subunits"}` |
-| `at_least(4, PRESENCE, [A, B, C])` | `at_least(4, [A, B, C])` |
-| `at_least(2, COUNTS, [A, B, C])` | `at_least(2, [A, B, C], mode=COUNTS)` |
+| `[A \| B] & C`, `at_least(2, [A, B, C])` | `(A \| B) & C`, `at_least(2, (A, B, C))` |
+| `at_least(4, PRESENCE, [A, B, C])` | `at_least(4, (A, B, C))` |
+| `at_least(2, COUNTS, [A, B, C])` | `at_least(2, (A, B, C), mode=COUNTS)` |
 | `column_count_values(col, ge, 4, ge, 3)` | `filter_compare(col, >=, 4) -> count_rows(>=, 3)` |
 | `column_sum_values(col, ge, 10)` | `sum_column(col, >=, 10)` |
 | `gt`, `ge`, `lt`, `le`, `eq`, `ne` | `>`, `>=`, `<`, `<=`, `==`, `!=` |
@@ -569,11 +569,11 @@ arguments, as in the second example.
 ### Ambiguous Boolean Operators
 
 If an expression contains both `&` and `|`, group each mixed portion with
-square brackets. Also check that every opening bracket has a closing bracket.
+parentheses. Also check that every opening parenthesis has a closing one.
 
 ```text
-Possible ambiguous use of '&' or '|' without surrounding brackets `[ ]`. ...
-These should be written as `[A | B] & C` or `A | [B & C]`: A | B & C.
+Possible ambiguous use of '&' or '|' without surrounding parentheses `( )`. ...
+These should be written as `(A | B) & C` or `A | (B & C)`: A | B & C.
 ```
 
 ### Alias Errors

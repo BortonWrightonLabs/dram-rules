@@ -51,7 +51,7 @@ Then use the functions in a rule sheet:
 
 ```text
 name	rule	group
-mostly-complete	majority([K00370, K00371, K00374])	Custom
+mostly-complete	majority((K00370, K00371, K00374))	Custom
 strong-hydrogenase-hits	filter_contains(kegg_description, "hydrogenase") -> filter_bitscore(kegg_bitScore, min_score=100) -> count_rows(>=, 2)	Custom
 high-mean-score	filter_contains(kegg_description, "cytochrome") -> mean_column(kegg_bitScore, >=, 150)	Custom
 ```
@@ -120,7 +120,7 @@ Each parameter's hint decides how the matching rule argument is read:
 | `Column` | An annotation column name | `str`; the run stops if the annotations don't have it |
 | `Op` | A comparison: `>=`, `>`, `<=`, `<`, `==`, `!=` | an `Op`; call it as `op(values, threshold)` |
 | `PerSample` | Any rule expression, e.g. `K00370 & K00371` or an alias | numpy array, one value per sample |
-| `GeneSet` | A gene set, e.g. `[K00370, K00371]` | `GeneSet` (below) |
+| `GeneSet` | A gene set, e.g. `(K00370, K00371)` | `GeneSet` (below) |
 | `RowFilter` | A row filter expression | Polars expression |
 | `Rows` | Nothing: filled in automatically | `Rows` (below) |
 
@@ -142,7 +142,7 @@ The parts of a gene set, as in [Gene Sets](rule_functions.md#gene-sets):
 
 | Member | Meaning |
 | --- | --- |
-| `counts` | `(n_samples, n_parts)` array of hit counts. A part that is an expression, such as `[A & B]`, is 1 or 0. |
+| `counts` | `(n_samples, n_parts)` array of hit counts. A part that is an expression, such as `(A & B)`, is 1 or 0. |
 | `present` | `counts > 0`, as True/False. |
 | `labels` | The rule text of each part, for messages. |
 

@@ -46,18 +46,18 @@ COMPOUND_NEEDS = {
 }
 
 # What each rule in the test sheets means with its aliases written out in full.
-NOT_B4 = "not([K02591 | K02586 | K02588])"
+NOT_B4 = "not((K02591 | K02586 | K02588))"
 BASIC_EXPANDED = {
-    "A": f"[K00399 | K00400 | K00401 | K00402 | K03421 | K03422] & {NOT_B4}",
+    "A": f"(K00399 | K00400 | K00401 | K00402 | K03421 | K03422) & {NOT_B4}",
 }
 
 COMPOUND_EXPANDED = {
     "A": BASIC_EXPANDED["A"],
-    "B": "percent(50, [K00399, [K00401 & K00402 & [K00333 | K03421] & [K03422 | K13380]],"
-    " K00400, K00401, K00402, K03421, K03422]) | [K02591 | K02586 | K02588]",
+    "B": "percent(50, (K00399, (K00401 & K00402 & (K00333 | K03421) & (K03422 | K13380)),"
+    " K00400, K00401, K00402, K03421, K03422)) | (K02591 | K02586 | K02588)",
     "C": 'not(filter_contains(kegg_description, "nitrate reductase"))'
     " -> filter_compare(heme_regulatory_motif_count, >=, 2) -> count_rows(>=, 2)",
-    "D": "percent(50, [K00399, K14126, K02588])",
+    "D": "percent(50, (K00399, K14126, K02588))",
 }
 
 
@@ -368,43 +368,55 @@ def test_custom_accession_columns():
 
 
 @pytest.mark.parametrize(
-    "square, round_",
+    "rule",
     [
-        ("K12345 & [K54321 | K98765]", "K12345 & (K54321 | K98765)"),
-        ("[K12345, K12346, K12347]", "(K12345, K12346, K12347)"),
-        ("[K12345]", "(K12345)"),
-        ("percent(50, [K12345, K12346])", "percent(50, (K12345, K12346))"),
-        ("not([K12345 | K12346])", "not((K12345 | K12346))"),
-        ("[K12345, [K12346 | K12347]]", "(K12345, [K12346 | K12347])"),
-        ("[K12345, [K12346 | K12347]]", "[K12345, (K12346 | K12347)]"),
-        ("percent(50, [K12345, K12346])", "percent(50, @CalvinCycle)"),
+        "at_least(2, [K1, K2, K3])",
+        "[K1 | K2] & K3",
+        "kegg_id@[K1, K2]",
+        "K1 & [K2 | K3]",
+        "(K1 | K2]",
+        "A | B & [C | D]",  # also ambiguous, which the parser meets first
     ],
 )
-def test_group_delimiters(square, round_):
+def test_square_brackets_are_rejected_naming_parentheses(rule):
+    with pytest.raises(RuleError, match=r"Use parentheses `\(\.\.\.\)`") as error:
+        compile_text(rule)
+    assert rule in str(error.value)
+
+
+def test_an_alias_can_hold_a_gene_set():
     compiled = CompiledRules.from_rules(
         rules=pl.DataFrame(
             {
-                "name": ["square", "round", ""],
+                "name": ["written out", "by alias", ""],
                 "alias": ["", "", "CalvinCycle"],
-                "rule": [square, round_, "(K12345, K12346)"],
+                "rule": [
+                    "percent(50, (K1, (K2 | K3)))",
+                    "percent(50, @CalvinCycle)",
+                    "(K1, (K2 | K3))",
+                ],
                 "group": ["g", "g", None],
             }
         ).lazy()
     )
+    assert str(compiled.rules["written out"]) == str(compiled.rules["by alias"])
+    assert compiled.features_by_rules["by alias"] == {"K1", "K2", "K3"}
 
-    assert compiled.rules["square"] == compiled.rules["round"]
-    assert compiled.features_by_rules["square"] == compiled.features_by_rules["round"]
+
+def test_square_brackets_in_quoted_text_are_allowed():
+    rule = 'filter_contains(kegg_description, "[EC:1.8.98.6]") -> count_rows(>=, 1)'
+    compile_text(rule)
 
 
-@pytest.mark.parametrize(
-    "expression",
-    ["(K12345 | K12346]", "[K12345, K12346)", "(K12345", "K12345)"],
-)
-def test_mismatched_group_delimiters(expression):
-    with pytest.raises(RuleError):
-        CompiledRules.from_rules(
-            rules=pl.DataFrame({"name": ["invalid"], "rule": [expression]}).lazy()
-        )
+@pytest.mark.parametrize("rule", ["(K12345", "K12345)", "at_least(1, (K1, K2)"])
+def test_mismatched_parentheses(rule):
+    with pytest.raises(RuleError, match="mismatched parentheses"):
+        compile_text(rule)
+
+
+def test_parentheses_in_quoted_text_are_not_mismatched():
+    with pytest.raises(RuleError, match="ambiguous use"):
+        compile_text('tax("a (b") & A | B')
 
 
 def test_alias_only_rules_preserve_nulls():
