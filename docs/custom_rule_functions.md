@@ -134,7 +134,8 @@ The return hint decides where the function can be used in a rule:
 Return `Genes` when only some of the genes in the arguments are why the function
 holds, as `cluster` does. A rule's abundance and `gene_ids_present` then count
 only those genes. For a `PerSample` function they count every gene matching the
-Gene IDs in its arguments, and after `->` none. In Summarize, a `Genes` function
+Gene IDs in its arguments, and after `->` none. The genes returned are also listed in `df_genome_genes.tsv` and
+`df_sample_genes.tsv`. In Summarize, a `Genes` function
 is called once with whole genomes as its samples, and holds for the genes it
 returns, while a `PerSample` function is called with each gene as a sample.
 

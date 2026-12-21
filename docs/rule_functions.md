@@ -127,6 +127,9 @@ cluster(3, (K00370 | K00371), n=3, mode=COUNTS)    three genes in a row, each wi
 - The reported Gene IDs and abundance cover only the clustered genes: those with
   a part, in any `width` genes that hold enough of them. Copies elsewhere in the
   genome don't count.
+- Visualize and traits list the clustered genes in `df_genome_genes.tsv` (and
+  `df_sample_genes.tsv`), beside the sheet's other tables: one row per rule and
+  gene, with its contig, position and Gene IDs.
 - Summarize counts the genes in a cluster: `cluster(2, (A, B)) & C` counts the
   genes that are in one and also have `C`.
 

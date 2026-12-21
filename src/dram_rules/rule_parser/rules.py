@@ -201,6 +201,11 @@ def _gives_genes(expr: Expr) -> bool:
     return False
 
 
+def _returns_genes(expr: Expr) -> bool:
+    """Whether `expr` calls a function returning `Genes`, itself or by a pipe."""
+    return _gives_genes(expr) and not isinstance(expr, GeneGroup)
+
+
 def _needs_gene_id(expr: Expr) -> bool:
     """Whether a gene with none of the Gene IDs in `expr` can't satisfy it, so
     only genes with one of them need testing. False when unsure (`not(...)`)."""
@@ -1817,6 +1822,9 @@ class RuleResults(Mapping[str, pl.DataFrame]):
     # sample_abundance, mean_sample_abundance, or the gene level's abundance
     # struct; None without abundances.
     abundance: str | None = None
+    # Genome and sample levels: the genes that made each rule hold, for its calls
+    # of functions returning `Genes`; None when no rule has one.
+    genes: pl.DataFrame | None = None
 
     def __getitem__(self, group: str) -> pl.DataFrame:
         return self.groups[group]
@@ -2148,6 +2156,8 @@ def _evaluate_units(
     )
     dfs, value_cols = {}, {}
     rules = _available_rules(compiled, ev.columns)
+    lists_genes = any(_returns_genes(n) for r in rules.values() for n in walk(r))
+    listed = []  # the genes to list, per rule
     for group, names in _rules_by_group(compiled, group_col, label_col, rules):
         # One coverage mode per Group, checked when the sheet was compiled.
         coverage = any(coverage_mode(compiled.rule_options.get(rn, {})) for rn in names)
@@ -2185,6 +2195,8 @@ def _evaluate_units(
                         pl.col(sample_col).is_in(list(np.asarray(samples)[where]))
                     )
                     group_hits.append(genes.explode("_hits").drop_nulls("_hits"))
+                    if _returns_genes(node):
+                        listed.append(genes.with_columns(pl.lit(rn).alias(label_col)))
             key = list(dict.fromkeys([sample_col, "genome", "query_id"]))
             group_hits = (
                 pl.concat(group_hits).rename({"_hits": "hit"}).select(*key, "hit")
@@ -2240,4 +2252,31 @@ def _evaluate_units(
         (label_col, group_col, *(additional_cols or [])),
         value_cols,
         value_col,
+        _listed_genes(listed, ev, label_col) if lists_genes else None,
     )
+
+
+def _listed_genes(
+    listed: list[pl.DataFrame], ev: Evaluator, label_col: str
+) -> pl.DataFrame:
+    """One row per rule and gene in `listed`, rules in that order: where the gene
+    is, as far as the annotations say, and the Gene IDs it counted for."""
+    gene = ev._gene_key
+    place = [c for c in ("scaffold", "gene_number") if c in ev.columns]
+    columns = [label_col, *gene[:-1], *place, "query_id", "gene_ids"]
+    if not listed:
+        return pl.DataFrame(schema=dict.fromkeys(columns, pl.String))
+    genes = (
+        pl.concat(listed)
+        .group_by(label_col, *gene, maintain_order=True)
+        .agg(gene_ids=pl.col("_hits").explode().drop_nulls().unique().sort())
+        .with_columns(
+            pl.col("gene_ids").list.join(", "),
+            _rule=pl.col(label_col).rle_id(),
+        )
+    )
+    places = ev.annotations.lazy().select(*gene, *place).unique(gene).collect()
+    genes = genes.join(places, on=gene, how="left")
+    if "gene_number" in place:
+        genes = genes.with_columns(pl.col("gene_number").cast(pl.Int64, strict=False))
+    return genes.sort("_rule", *gene[:-1], *place, "query_id").select(columns)

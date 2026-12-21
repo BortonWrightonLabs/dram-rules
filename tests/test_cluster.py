@@ -2,7 +2,9 @@
 
 import polars as pl
 import pytest
+from click.testing import CliRunner
 
+from dram_rules.cli import main
 from dram_rules.hits import Hits
 from dram_rules.rule_parser.rules import CompiledRules, RuleError
 
@@ -237,3 +239,64 @@ def test_a_custom_function_can_return_the_genes_that_made_it_hold(tmp_path):
 def test_a_custom_function_returning_other_genes_is_an_error(tmp_path, result, message):
     with pytest.raises(RuleError, match=message):
         evaluate_first_gene(tmp_path, result)
+
+
+def genes_of(tmp_path, rule, contigs, level="genome", **kwargs):
+    compiled = compile_rule(rule)
+    path = write_annotations(tmp_path, {"g1": contigs, "g2": ["A B"]})
+    return Hits.load(path, [compiled], **kwargs).evaluate(compiled, level).genes
+
+
+def test_results_list_the_clustered_genes_in_contig_order(tmp_path):
+    genes = genes_of(tmp_path, "cluster(2, (A, B))", ["B/A A . A", ". A B"])
+    assert genes.columns == [
+        "name", "genome", "scaffold", "gene_number", "query_id", "gene_ids",
+    ]  # fmt: skip
+    assert genes.rows() == [
+        ("r", "g1", "c0", 1, "g1_0_1", "A, B"),
+        ("r", "g1", "c0", 2, "g1_0_2", "A"),
+        ("r", "g1", "c1", 2, "g1_1_2", "A"),
+        ("r", "g1", "c1", 3, "g1_1_3", "B"),
+        ("r", "g2", "c0", 1, "g2_0_1", "A"),
+        ("r", "g2", "c0", 2, "g2_0_2", "B"),
+    ]
+
+
+def test_a_gene_in_two_clusters_of_a_rule_is_listed_once(tmp_path):
+    rule = "cluster(2, (A, B)) | cluster(2, (A, C))"
+    genes = genes_of(tmp_path, rule, ["B A/C C"])
+    assert genes.filter(genome="g1")["gene_ids"].to_list() == ["B", "A, C", "C"]
+
+
+def test_only_clusters_that_made_the_rule_hold_are_listed(tmp_path):
+    genes = genes_of(tmp_path, "cluster(2, (A, B)) & C", ["A B C"])
+    assert genes["query_id"].to_list() == ["g1_0_1", "g1_0_2"]
+    assert genes_of(tmp_path, "not(cluster(2, (A, B))) | C", ["A B"]).is_empty()
+
+
+def test_a_samples_clusters_are_listed_for_the_sample(tmp_path):
+    mapping = write_mapping(tmp_path, ["A B"])
+    rule = "cluster(2, (A, B))"
+    genes = genes_of(tmp_path, rule, ["A B"], "sample", mapping=mapping)
+    assert genes.select("sample", "genome", "query_id").rows() == [
+        ("s1", "g1", "g1_0_1"),
+        ("s1", "g1", "g1_0_2"),
+    ]
+
+
+def test_no_genes_are_listed_for_other_rules(tmp_path):
+    assert genes_of(tmp_path, "{A & B} | A", ["A B"]) is None
+
+
+def test_visualize_writes_the_clustered_genes_beside_its_tables(tmp_path):
+    annotations = write_annotations(tmp_path, {"g1": ["A B"], "g2": ["."]})
+    for name, rule in [("near", "cluster(2, (A, B))"), ("plain", "A")]:
+        (tmp_path / f"{name}.tsv").write_text(f"name\trule\tgroup\nr\t{rule}\tg\n")
+    sheets = f"{tmp_path / 'near.tsv'},{tmp_path / 'plain.tsv'}"
+    args = ["-a", str(annotations), "-o", str(tmp_path / "out"), "--viz"]
+    result = CliRunner().invoke(main, [*args, "--ecos", "none", "--viz_custom", sheets])
+    assert result.exit_code == 0, result.output
+    out = tmp_path / "out" / "SUMMARIZE"
+    genes = pl.read_csv(out / "near" / "df_genome_genes.tsv", separator="\t")
+    assert genes["query_id"].to_list() == ["g1_0_1", "g1_0_2"]
+    assert not (out / "plain" / "df_genome_genes.tsv").exists()
