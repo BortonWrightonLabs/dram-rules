@@ -29,13 +29,13 @@ The DRAM Visualization Library can also be used as a standalone Python package t
 The DRAM Visualization Library can also be used as a standalone Python package to generate figures and dashboards. To install the DRAM Visualization Library stable release, in whatever environment you are using, run:
 
 ```
-conda install conda-forge::dram-viz
+conda install conda-forge::dram-rules
 ```
 
 or with pip
 
 ```bash
-pip install git+https://github.com/WrightonLabCSU/dram-viz.git
+pip install git+https://github.com/BortonWrightonLabs/dram-rules.git
 ```
 
 This will install the DRAM Visualization Library and all of its dependencies from the main branch of the GitHub repository.

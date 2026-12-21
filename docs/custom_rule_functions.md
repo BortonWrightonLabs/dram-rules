@@ -7,8 +7,8 @@ built-in functions are written exactly the same way: see
 for more examples.
 
 You need to be comfortable with [numpy](https://numpy.org) and
-[Polars](https://pola.rs). Functions run in the same environment as dram-viz,
-so they can use any package dram-viz already depends on.
+[Polars](https://pola.rs). Functions run in the same environment as dram-rules,
+so they can use any package dram-rules already depends on.
 
 ## A First Example
 
@@ -87,7 +87,7 @@ function is returned unchanged, so you can still call it directly, for example
 in tests.
 
 Every parameter, and the return value, needs a **type hint**. The hints are
-how dram-viz knows what each rule argument is, and they are checked when the
+how dram-rules knows what each rule argument is, and they are checked when the
 file loads.
 
 ### What a Function Returns

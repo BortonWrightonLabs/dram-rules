@@ -1194,7 +1194,7 @@ packages:
   size: 433687
   timestamp: 1786599629846
 - pypi: ./
-  name: dram-viz
+  name: dram-rules
   requires_dist:
   - bokeh>=3.0,<4.0
   - panel>=1.9,<2
