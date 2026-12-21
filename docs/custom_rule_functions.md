@@ -3,7 +3,7 @@
 If the [built-in functions](rule_functions.md) don't express what you need, you
 can write your own in Python and use them in rule sheets like any built-in. The
 built-in functions are written exactly the same way: see
-[`functions.py`](https://github.com/BortonWrightonLabs/dram-rules/blob/main/src/dram_rules/rule_parser/functions.py)
+[`rules_api.py`](https://github.com/BortonWrightonLabs/dram-rules/blob/main/src/dram_rules/rules_api.py)
 for more examples.
 
 You need to be comfortable with [numpy](https://numpy.org) and

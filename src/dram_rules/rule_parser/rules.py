@@ -550,13 +550,6 @@ def _parse_rule_expr(parser: Lark, expr_str: str) -> Expr:
 # ---------------------------------------------------------------------------
 
 
-def builtin_functions() -> FunctionRegistry:
-    """The built-in rule functions, registered by importing their module."""
-    import dram_rules.rule_parser.functions  # noqa: F401
-
-    return default_functions
-
-
 def _word(expr: Expr) -> str | None:
     """A bare word or quoted string argument, as text."""
     if isinstance(expr, Name) and expr.qualifier is None:
@@ -895,7 +888,7 @@ class CompiledRules:
     df: pl.DataFrame
     # Parsed `rule_options` JSON per rule name; rules without options are absent.
     rule_options: dict[str, dict] = field(default_factory=dict)
-    functions: FunctionRegistry = field(default_factory=builtin_functions)
+    functions: FunctionRegistry = field(default_factory=lambda: default_functions)
     label_col: str = DEFAULT_LABEL_COLUMN  # the sheet's label column, as found
     group_col: str | None = None  # the sheet's Group column, as found
 
@@ -936,7 +929,7 @@ class CompiledRules:
         `@id_parser`s to add.
         """
         if functions is None:
-            functions = builtin_functions()
+            functions = default_functions
         functions = functions.with_files(function_files)
         if rules_path is not None and rules is None:
             sheet = _scan_rules_tsv(rules_path)
