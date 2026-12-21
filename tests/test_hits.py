@@ -178,7 +178,7 @@ bin2_1\tbin2\tK00371
     ],
 )
 def test_a_split_column_holds_several_gene_ids(tmp_path, split_columns, expected):
-    compiled = sheet("amg_id@[1.7.99.4 | K00371]")
+    compiled = sheet("amg_id@(1.7.99.4 | K00371)")
     hits = Hits.load(
         write(tmp_path, "anno.tsv", SPLIT), [compiled], split_columns=split_columns
     )
@@ -196,7 +196,7 @@ def test_splitting_a_missing_column_is_an_error(tmp_path):
 
 def test_a_qualifier_naming_a_missing_column_omits_the_rule(tmp_path, caplog):
     compiled = sheet(
-        "sulfur_id@MtrA", "at_least(1, [K00399, sulfur_id@MtrA])", "K00399"
+        "sulfur_id@MtrA", "at_least(1, (K00399, sulfur_id@MtrA))", "K00399"
     )
     hits = load(tmp_path, compiled)
     assert list(
@@ -208,16 +208,16 @@ def test_a_qualifier_naming_a_missing_column_omits_the_rule(tmp_path, caplog):
 @pytest.mark.parametrize(
     "rule, expected",
     [
-        ("fegenie_id@[MtrA]", {"bin1": False, "bin2": True}),
-        ("kegg_id+mydb_id@[MtrA & K1]", {"bin1": True, "bin2": False}),
+        ("fegenie_id@(MtrA)", {"bin1": False, "bin2": True}),
+        ("kegg_id+mydb_id@(MtrA & K1)", {"bin1": True, "bin2": False}),
         ("kegg_id+fegenie_id@MtrA", {"bin1": True, "bin2": True}),
-        ("fegenie_id@[at_least(1, [MtrA, K9])]", {"bin1": False, "bin2": True}),
+        ("fegenie_id@(at_least(1, (MtrA, K9)))", {"bin1": False, "bin2": True}),
         # Only the group is scoped: K1 outside it is found in any column.
         ("kegg_id@(MtrA) & K1", {"bin1": True, "bin2": False}),
         # A column@id inside a scoped group keeps its own column.
-        ("kegg_id@[fegenie_id@MtrA]", {"bin1": False, "bin2": True}),
+        ("kegg_id@(fegenie_id@MtrA)", {"bin1": False, "bin2": True}),
         # A listed column the annotations lack is skipped, as a `|` part is.
-        ("fegenie_id+sulfur_id@[MtrA]", {"bin1": False, "bin2": True}),
+        ("fegenie_id+sulfur_id@(MtrA)", {"bin1": False, "bin2": True}),
     ],
 )
 def test_a_column_scope_reaches_every_gene_id_in_its_group(tmp_path, rule, expected):
@@ -240,7 +240,7 @@ def test_a_gene_in_two_scoped_columns_counts_once(tmp_path):
 
 
 def test_a_scope_whose_columns_are_all_missing_omits_the_rule(tmp_path, caplog):
-    compiled = sheet("sulfur_id+iron_id@[K00399]")
+    compiled = sheet("sulfur_id+iron_id@(K00399)")
     assert not load(tmp_path, compiled).evaluate(compiled, "genome")
     assert "the annotations lack iron_id, sulfur_id: r0" in caplog.text
 
@@ -260,7 +260,7 @@ def aliased_sheet(rule: str) -> CompiledRules:
 
 
 def test_a_column_scope_reaches_an_aliases_gene_ids(tmp_path):
-    compiled = aliased_sheet("fegenie_id@[@Iron]")
+    compiled = aliased_sheet("fegenie_id@(@Iron)")
     hits = load(tmp_path, compiled, annotations=SCOPED)
     assert present(hits.evaluate(compiled, "genome"), "genome") == {
         "bin1": False,
@@ -268,7 +268,7 @@ def test_a_column_scope_reaches_an_aliases_gene_ids(tmp_path):
     }
 
 
-@pytest.mark.parametrize("rule", ["fegenie_id@[Iron]", "fegenie_id@Iron"])
+@pytest.mark.parametrize("rule", ["fegenie_id@(Iron)", "fegenie_id@Iron"])
 def test_a_scoped_gene_id_named_like_an_alias_is_an_error(rule):
     with pytest.raises(RuleError, match="did you mean @Iron"):
         aliased_sheet(rule)
@@ -343,8 +343,8 @@ def test_gene_ids_present_names_only_ids_that_made_a_group_hold(tmp_path):
 def test_at_least_counts_the_genes_satisfying_a_group(tmp_path):
     annotations = GENES + "bin1_3\tbin1\tK1\t\tEC:1.2.3.4\tother\n"
     compiled = sheet(
-        "at_least(2, [{K1 & EC:1.2.3.4}], mode=COUNTS)",
-        "at_least(2, [{K1 & EC:1.2.3.4}, K2])",
+        "at_least(2, ({K1 & EC:1.2.3.4}), mode=COUNTS)",
+        "at_least(2, ({K1 & EC:1.2.3.4}, K2))",
     )
     hits = load(tmp_path, compiled, annotations=annotations)
     genome = hits.evaluate(compiled, "genome")
@@ -429,8 +429,8 @@ GENE_ABUNDANCES = "Geneid\tS\nbin1_1\t1\nbin1_2\t2\nbin2_1\t4\nbin2_2\t8\n"
         ('{filter_contains(kegg_description, "nitrate")}', 0, ""),
         ("K2 & not(K9)", 6, "K2"),
         # A function call contributes all it contains, where it is true.
-        ("at_least(2, [K1, K9, K2])", 11, "K1, K2"),
-        ("at_least(3, [K1, K9, K2]) | EC:1.2.3.4", 9, "EC:1.2.3.4"),
+        ("at_least(2, (K1, K9, K2))", 11, "K1, K2"),
+        ("at_least(3, (K1, K9, K2)) | EC:1.2.3.4", 9, "EC:1.2.3.4"),
     ],
 )
 def test_abundance_counts_the_hits_that_made_the_rule_true(
@@ -452,7 +452,7 @@ def test_abundance_counts_the_hits_that_made_the_rule_true(
         ("K1 & K9", "subunits", (0.5, 5, "K1")),
         ("K1, K9", "steps", (0.5, 5, "K1")),
         # One step, false.
-        ("[K1 & K9]", "steps", (0.0, 0, "")),
+        ("(K1 & K9)", "steps", (0.0, 0, "")),
     ],
 )
 def test_a_coverage_rule_sums_the_hits_of_its_true_parts(

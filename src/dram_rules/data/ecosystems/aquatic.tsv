@@ -44,7 +44,7 @@ Methylotrophic	@methylotroph		Carbon Processing	One Carbon Metabolism
 Aerobic Methanotroph	@AerobicMethanotroph		Carbon Processing	One Carbon Metabolism
 Methanogen Or ANME	@Methanogen	"{""include_when"":{""all_columns_absent"":[""taxonomy""]}}"	Carbon Processing	One Carbon Metabolism
 Anaerobic Oxidation of Methane	@anaerobic-methanotrophic-Archaea		Carbon Processing	One Carbon Metabolism
-Rump Pathway (Non-Methanogenic Methylotrophy Type I)	[K08093 | K13831 | K13812] & K08094 & [K00093 | K23995 | K17066 | K14028 | K14029]		Carbon Processing	One Carbon Metabolism
+Rump Pathway (Non-Methanogenic Methylotrophy Type I)	(K08093 | K13831 | K13812) & K08094 & (K00093 | K23995 | K17066 | K14028 | K14029)		Carbon Processing	One Carbon Metabolism
 Serine Pathway (Non-Methanogenic Methylotrophy Type Ii)	K00830 & K00018 & K08691		Carbon Processing	One Carbon
 Calvin Cycle	@Calvin		Carbon Processing	Carbon Fixation
 Hydroxypropionate-Hydroxybutyrate Cycle	@HydroxypropionateHydroxybutylate		Carbon Processing	Carbon Fixation
@@ -55,9 +55,9 @@ Phototroph- Oxygenic	@Phototroph-Oxygenic		Phototrophy	Light Sensing and Energy
 Phototroph- Anoxygenic	@AnoxygenicTypeIISubtype | @AnoxygenicTypeIPscASubtype | @PotentialAnoxygenicDivergentTypeISubtype		Phototrophy	Light Sensing and Energy
 Rhodopsin All Types 	@RhodopsinAllTypes		Phototrophy	Light Sensing and Energy
 Bacteriorhodopsin Proton Pump Subtype 	@Bacteriorhodopsin		Phototrophy	Light Sensing and Energy
-Oxygen - Low Affinity Use	[percent(50,@CytochromeCOxidase)|percent(50,@CytochromeAa3600MenaquinolOxidase)|percent(50,@CytochromeOUbiquinolOxidase)]		Respiratory Redox Processes	Oxygen Reduction
-Oxygen - High Affinity Use	[@percent50CytochromeBDUbiquinolOxidase|@percent50CytochromeCOxidaseCBB3]		Respiratory Redox Processes	Oxygen Reduction
-NO3 To NO2	@NarNitrateReductase|[@NapNitrateReductase]		Respiratory Redox Processes	Nitrogen Reduction
+Oxygen - Low Affinity Use	(percent(50,@CytochromeCOxidase)|percent(50,@CytochromeAa3600MenaquinolOxidase)|percent(50,@CytochromeOUbiquinolOxidase))		Respiratory Redox Processes	Oxygen Reduction
+Oxygen - High Affinity Use	(@percent50CytochromeBDUbiquinolOxidase|@percent50CytochromeCOxidaseCBB3)		Respiratory Redox Processes	Oxygen Reduction
+NO3 To NO2	@NarNitrateReductase|(@NapNitrateReductase)		Respiratory Redox Processes	Nitrogen Reduction
 NO2 To NO	@NitriteReductase		Respiratory Redox Processes	Nitrogen Reduction
 NO To N2O	@NitricOxideReductase		Respiratory Redox Processes	Nitrogen Reduction
 N2O To N2	@NitrousOxideReductase		Respiratory Redox Processes	Nitrogen Reduction
@@ -89,7 +89,7 @@ Urease	@Urease		Nutrient Acquisition 	Nitrogen Assimilation
 Amidase	K01426		Nutrient Acquisition 	Nitrogen Assimilation
 Formamidase	K01455		Nutrient Acquisition 	Nitrogen Assimilation
 N2 Fixation	@nitrogen-fixer		Nutrient Acquisition 	Nitrogen Assimilation
-Sulfur- DMS/DMSP Cycling	K28073 | K16953 | K28067 | K28068 | K28069 | K28072 | K17486 | [K20034 & K20035 & K20036] | K16967 | K16964 | K18277 | [K07306 & [K07307 | K00184] & [K07308 | K00185]] | K07811		Nutrient Acquisition 	Other Nutrient Assimilations and Transformations
+Sulfur- DMS/DMSP Cycling	K28073 | K16953 | K28067 | K28068 | K28069 | K28072 | K17486 | (K20034 & K20035 & K20036) | K16967 | K16964 | K18277 | (K07306 & (K07307 | K00184) & (K07308 | K00185)) | K07811		Nutrient Acquisition 	Other Nutrient Assimilations and Transformations
 Phosphorus- C-P Lyase	@C-P-Lyase-Complex		Nutrient Acquisition 	Other Nutrient Assimilations and Transformations
 Phosphorus- Organic Mineralization	@Organic-P-Mineralization		Nutrient Acquisition 	Other Nutrient Assimilations and Transformations
 Phosphorus- Pi Uptake	@High-affinity-Pi-uptake		Nutrient Acquisition 	Other Nutrient Assimilations and Transformations

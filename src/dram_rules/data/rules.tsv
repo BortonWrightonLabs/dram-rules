@@ -1,131 +1,131 @@
 ﻿name	long_name	alias	rule	rule_options	group
-M00001	Glycolysis (Embden-Meyerhof pathway), glucose => pyruvate	m1	"[K00844 | K12407 | K00845 | K25026 | K00886 | K08074 | K00918],
-			 [K01810 | K06859 | K13810 | K15916],
-			 [K00850 | K16370 | K21071 | K24182 | K00918],
-			 [K01623 | K01624 | K11645 | K16305 | K16306],
+M00001	Glycolysis (Embden-Meyerhof pathway), glucose => pyruvate	m1	"(K00844 | K12407 | K00845 | K25026 | K00886 | K08074 | K00918),
+			 (K01810 | K06859 | K13810 | K15916),
+			 (K00850 | K16370 | K21071 | K24182 | K00918),
+			 (K01623 | K01624 | K11645 | K16305 | K16306),
 			 K01803,
-			 [[[K00134 | K00150],K00927] | K11389],
-			 [K01834 | K15633 | K15634 | K15635],
-			 [K01689 | K27394],
-			 [K00873 | K12406]"	"{""coverage"":""steps""}"	Module
-M00004	Pentose phosphate pathway (Pentose phosphate cycle)	m4	"[K13937 | [[K00036 | K19243],[K01057 | K07404]]],
+			 (((K00134 | K00150),K00927) | K11389),
+			 (K01834 | K15633 | K15634 | K15635),
+			 (K01689 | K27394),
+			 (K00873 | K12406)"	"{""coverage"":""steps""}"	Module
+M00004	Pentose phosphate pathway (Pentose phosphate cycle)	m4	"(K13937 | ((K00036 | K19243),(K01057 | K07404))),
 			  K00033,
 			  K01783,
-			  [K01807 | K01808],
+			  (K01807 | K01808),
 			  K00615,
-			  [[K00616,[K01810 | K06859 | K15916]] | K13810]"	"{""coverage"":""steps""}"	Module
+			  ((K00616,(K01810 | K06859 | K15916)) | K13810)"	"{""coverage"":""steps""}"	Module
 M00008	Entner-Doudoroff pathway, glucose-6P => glyceraldehyde-3P + pyruvate	m8	"K00036,
-			[K01057 | K07404],
+			(K01057 | K07404),
 			K01690,
 			K01625"	"{""coverage"":""steps""}"	Module
-M00009	Citrate cycle (TCA cycle, Krebs cycle)	m9	"[K01647 | K05942 | K01659],
-			[K01681 | K27802 | K01682],
-			[K00031 | K00030],
-			[[[[K00164 & K00658] | K01616] & K00382] | [K00174 & K00175]],
-			[[K01902 & K01903] | [K01899 & K01900] | K18118],
-			[[K00234 & K00235 & K00236 & [K00237 | K25801]] | [K00239 & K00240 & K00241] | [K00244 & K00245 & K00246]],
-			[K01676 | K01679 | [K01677 & K01678]],
-			[K00026 | K00025 | K00024 | K00116]"	"{""coverage"":""steps""}"	Module
-M00012	Glyoxylate cycle	m12	"[K01647 | K01659],
-			[K01681 | K27802 | K01682],
+M00009	Citrate cycle (TCA cycle, Krebs cycle)	m9	"(K01647 | K05942 | K01659),
+			(K01681 | K27802 | K01682),
+			(K00031 | K00030),
+			((((K00164 & K00658) | K01616) & K00382) | (K00174 & K00175)),
+			((K01902 & K01903) | (K01899 & K01900) | K18118),
+			((K00234 & K00235 & K00236 & (K00237 | K25801)) | (K00239 & K00240 & K00241) | (K00244 & K00245 & K00246)),
+			(K01676 | K01679 | (K01677 & K01678)),
+			(K00026 | K00025 | K00024 | K00116)"	"{""coverage"":""steps""}"	Module
+M00012	Glyoxylate cycle	m12	"(K01647 | K01659),
+			(K01681 | K27802 | K01682),
 			K01637,
-			[K01638 | K19282],
-			[K00026 | K00025 | K00024]"	"{""coverage"":""steps""}"	Module
-M00165	Reductive pentose phosphate cycle (Calvin cycle)	m165	"[K00855 | K28462],
+			(K01638 | K19282),
+			(K00026 | K00025 | K00024)"	"{""coverage"":""steps""}"	Module
+M00165	Reductive pentose phosphate cycle (Calvin cycle)	m165	"(K00855 | K28462),
 			K01601,
 			K00927,
-			[K05298 | K00150 | K00134],
+			(K05298 | K00150 | K00134),
 			K01803,
-			[K01623 | K01624],
-			[K03841 | K02446 | K11532 | K01086],
+			(K01623 | K01624),
+			(K03841 | K02446 | K11532 | K01086),
 			K00615,
-			[K01100 | K11532 | K01086],
-			[K01807 | K01808],
+			(K01100 | K11532 | K01086),
+			(K01807 | K01808),
 			K01783"	"{""coverage"":""steps""}"	Module
-M00173	Reductive citrate cycle (Arnon-Buchanan cycle)	m173	"[[K00169 & K00170 & K00171 & K00172] | K03737 | [K28726 & K28727 & K28729 & K28728]],
-			[[[K01007 | K01006],K01595] | [K01959 & K01960] | K01958],
+M00173	Reductive citrate cycle (Arnon-Buchanan cycle)	m173	"((K00169 & K00170 & K00171 & K00172) | K03737 | (K28726 & K28727 & K28729 & K28728)),
+			(((K01007 | K01006),K01595) | (K01959 & K01960) | K01958),
 			K00024,
-			[K01676 | K01679 | [K01677 & K01678]],
-			[[K00239 & K00240] | [K18556 & K18557 & K18558 & K18559 & K18560]],
-			[K01902 & K01903],
-			[K00174 & K00175],
+			(K01676 | K01679 | (K01677 & K01678)),
+			((K00239 & K00240) | (K18556 & K18557 & K18558 & K18559 & K18560)),
+			(K01902 & K01903),
+			(K00174 & K00175),
 			K00031,
-			[K27802 | K01682],
-			[[K15230 & K15231] | [K15232 & K15233,K15234]]"	"{""coverage"":""steps""}"	Module
-M00374	Dicarboxylate-hydroxybutyrate cycle	m374	"[K00169 & K00170 & K00171 & K00172],
+			(K27802 | K01682),
+			((K15230 & K15231) | (K15232 & K15233,K15234))"	"{""coverage"":""steps""}"	Module
+M00374	Dicarboxylate-hydroxybutyrate cycle	m374	"(K00169 & K00170 & K00171 & K00172),
 			K01007,
 			K01595,
 			K00024,
-			[K01677 & K01678],
-			[K00239 & K00240],
-			[K01902 & K01903],
-			[K15038 | K15017],
+			(K01677 & K01678),
+			(K00239 & K00240),
+			(K01902 & K01903),
+			(K15038 | K15017),
 			K14465,
-			[K14467 | K18861 | K25774],
+			(K14467 | K18861 | K25774),
 			K14534,
 			K15016,
 			K00626"	"{""coverage"":""steps""}"	Module
-M00375	Hydroxypropionate-hydroxybutylate cycle	m375	"[K01964 & K15037 & K15036],
+M00375	Hydroxypropionate-hydroxybutylate cycle	m375	"(K01964 & K15037 & K15036),
 			K15017,
 			K15039,
 			K15018,
 			K15019,
 			K15020,
 			K05606,
-			[K01848 & K01849],
-			[K15038 | K15017],
+			(K01848 & K01849),
+			(K15038 | K15017),
 			K14465,
-			[K14466 | K18861 | K25774],
+			(K14466 | K18861 | K25774),
 			K14534,
 			K15016,
 			K00626"	"{""coverage"":""steps""}"	Module
-M00376	3-Hydroxypropionate bi-cycle	m376	"[K02160 & K01961 & K01962 & K01963],
+M00376	3-Hydroxypropionate bi-cycle	m376	"(K02160 & K01961 & K01962 & K01963),
 			K14468,
 			K14469,
 			K15052,
 			K05606,
-			[K01847 | [K01848 & K01849]],
-			[K14471 & K14472],
-			[K00239 & K00240 & K00241],
+			(K01847 | (K01848 & K01849)),
+			(K14471 & K14472),
+			(K00239 & K00240 & K00241),
 			K01679,
 			K08691,
 			K14449,
 			K14470,
 			K09709"	"{""coverage"":""steps""}"	Module
 M00377	Reductive acetyl-CoA pathway (Wood-Ljungdahl pathway)	m377	"K00198,
-			[K05299 | [K22015 & K25123 & K25124]],
+			(K05299 | (K22015 & K25123 & K25124)),
 			K01938,
 			K01491,
 			K00297,
 			K15023,
 			K14138 & K00197 & K00194"	"{""coverage"":""steps""}"	Module
 M00422	Acetyl-CoA pathway, CO2 => acetyl-CoA	m422	K00192 & K00195,K00193 & K00197 & K00194	"{""coverage"":""steps""}"	Module
-M00567	Methanogenesis, CO2 => methane	m567	"[K00200 & K00201 & K00202 & K00203 & [K00205 | K11260 | K00204]],
+M00567	Methanogenesis, CO2 => methane	m567	"(K00200 & K00201 & K00202 & K00203 & (K00205 | K11260 | K00204)),
 			K00672,
 			K01499,
-			[K00319 | K13942],
+			(K00319 | K13942),
 			K00320,
-			[K00577 & K00578 & K00579 & K00580 & K00581 & K00584],
-			[K00399 & K00401 & K00402],
-			[[K22480 & K22481 & K22482] | [K03388 & K03389 & K03390] | [K08264 & K08265] | [K03388 & K03389 & K03390 & K14127 & [[K14126 & K14128] | [K22516 & K00125]]]]"	"{""coverage"":""steps""}"	Module
-M00144	NADH:quinone oxidoreductase, prokaryotes	m144	K00330 & [[K00331 & K00332 & K00333] | [K00331 & K13378] | K13380] & K00334 & K00335 & K00336 & K00337 & K00338 & K00339 & K00340 & [[K00341 & K00342] | K15863] & K00343	"{""coverage"":""subunits""}"	Complex I
+			(K00577 & K00578 & K00579 & K00580 & K00581 & K00584),
+			(K00399 & K00401 & K00402),
+			((K22480 & K22481 & K22482) | (K03388 & K03389 & K03390) | (K08264 & K08265) | (K03388 & K03389 & K03390 & K14127 & ((K14126 & K14128) | (K22516 & K00125))))"	"{""coverage"":""steps""}"	Module
+M00144	NADH:quinone oxidoreductase, prokaryotes	m144	K00330 & ((K00331 & K00332 & K00333) | (K00331 & K13378) | K13380) & K00334 & K00335 & K00336 & K00337 & K00338 & K00339 & K00340 & ((K00341 & K00342) | K15863) & K00343	"{""coverage"":""subunits""}"	Complex I
 M00145	NAD(P)H:quinone oxidoreductase, chloroplasts and cyanobacteria	m145	K05574 & K05582 & K05581 & K05579 & K05572 & K05580 & K05578 & K05576 & K05577 & K05575 & K05573	"{""coverage"":""subunits""}"	Complex I
 M00146	NADH dehydrogenase (ubiquinone) 1 alpha subcomplex	m146	K03945 & K03946 & K03947 & K03948 & K03949 & K03950 & K03951 & K03952 & K03953 & K03954 & K03955 & K03956 & K11352 & K11353	"{""coverage"":""subunits""}"	Complex I
 M00148	Succinate dehydrogenase (ubiquinone)	m148	K00236 & K00237 & K00234 & K00235	"{""coverage"":""subunits""}"	Complex II
 M00149	Succinate dehydrogenase, prokaryotes	m149	K00241 & K00242 & K00239 & K00240	"{""coverage"":""subunits""}"	Complex II
 M00150	Fumarate reductase, prokaryotes	m150	K00244 & K00245 & K00246 & K00247	"{""coverage"":""subunits""}"	Complex II
-M00151	Cytochrome bc1 complex respiratory unit	m151	[[[K00412 & K00413] | K00410] & K00411] |[ K03886 & K03887 & K03888] | [K03890 & K03891 & K03889]	"{""coverage"":""subunits""}"	Complex III
-M00152	Cytochrome bc1 complex	m152	[[K00412 & K00413] | K00410] & K00411 & K00414 & K00415 & K00416 & K00417 & K00418 & K00419 & K00420	"{""coverage"":""subunits""}"	Complex III
-M00153	Cytochrome bd ubiquinol oxidase	m153	K00425 & K00426 & [K00424 | K22501]	"{""coverage"":""subunits""}"	Complex IV H
-M00156	Cytochrome c oxidase, cbb3-type	m156	[[[K00404 & K00405] | K15862] & K00407 & K00406]	"{""coverage"":""subunits""}"	Complex IV H
-M00154	Cytochrome c oxidase	m154	[K02257 & K02262 & K02256 & K02261 & K02263 & K02264 & K02265 & K02266 & K02267 & K02268 & [K02269 | K02270] & K02272 & K02258 & K02259 & K02260]	"{""coverage"":""subunits""}"	Complex IV L
-M00155	Cytochrome c oxidase, prokaryotes	m155	K02275 & [[K02274 & K02276] | K15408]	"{""coverage"":""subunits""}"	Complex IV L
+M00151	Cytochrome bc1 complex respiratory unit	m151	(((K00412 & K00413) | K00410) & K00411) |( K03886 & K03887 & K03888) | (K03890 & K03891 & K03889)	"{""coverage"":""subunits""}"	Complex III
+M00152	Cytochrome bc1 complex	m152	((K00412 & K00413) | K00410) & K00411 & K00414 & K00415 & K00416 & K00417 & K00418 & K00419 & K00420	"{""coverage"":""subunits""}"	Complex III
+M00153	Cytochrome bd ubiquinol oxidase	m153	K00425 & K00426 & (K00424 | K22501)	"{""coverage"":""subunits""}"	Complex IV H
+M00156	Cytochrome c oxidase, cbb3-type	m156	(((K00404 & K00405) | K15862) & K00407 & K00406)	"{""coverage"":""subunits""}"	Complex IV H
+M00154	Cytochrome c oxidase	m154	(K02257 & K02262 & K02256 & K02261 & K02263 & K02264 & K02265 & K02266 & K02267 & K02268 & (K02269 | K02270) & K02272 & K02258 & K02259 & K02260)	"{""coverage"":""subunits""}"	Complex IV L
+M00155	Cytochrome c oxidase, prokaryotes	m155	K02275 & ((K02274 & K02276) | K15408)	"{""coverage"":""subunits""}"	Complex IV L
 M00416	Cytochrome aa3-600 menaquinol oxidase	m416	K02827 & K02826 & K02828 & K02829	"{""coverage"":""subunits""}"	Complex IV L
 M00417	Cytochrome o ubiquinol oxidase	m417	K02297 & K02298 & K02299 & K02300	"{""coverage"":""subunits""}"	Complex IV L
 M00157	F-type ATPase, prokaryotes and chloroplasts	m157	K02111 & K02112 & K02113 & K02114 & K02115 & K02108 & K02109 & K02110	"{""coverage"":""subunits""}"	Complex V
-M00158	F-type ATPase, eukaryotes	m158	K02132 & K02133 & K02136 & K02134 & K02135 & K02137 & K02126 & K02127 & K02128 & K02138 & [K02129 | K01549] & [K02130 | K02139] & K02140 & [K02141 | K02131] & K02125	"{""coverage"":""subunits""}"	Complex V
+M00158	F-type ATPase, eukaryotes	m158	K02132 & K02133 & K02136 & K02134 & K02135 & K02137 & K02126 & K02127 & K02128 & K02138 & (K02129 | K01549) & (K02130 | K02139) & K02140 & (K02141 | K02131) & K02125	"{""coverage"":""subunits""}"	Complex V
 M00159	V/A-type ATPase, prokaryotes	m159	K02117 & K02118 & K02119 & K02120 & K02121 & K02122 & K02107 & K02123 & K02124	"{""coverage"":""subunits""}"	Complex V
-M00160	V-type ATPase, eukaryotes	m160	K02145 & K02147 & K02148 & K02149 & K02150 & K02151 & K02152 & K02144 & K02154 & [K03661 | K02155] & K02146 & K02153 & K03662	"{""coverage"":""subunits""}"	Complex V
+M00160	V-type ATPase, eukaryotes	m160	K02145 & K02147 & K02148 & K02149 & K02150 & K02151 & K02152 & K02144 & K02154 & (K03661 | K02155) & K02146 & K02153 & K03662	"{""coverage"":""subunits""}"	Complex V
 Photosystem I	psaA-F; photosystem I P700 chlorophyll a apoprotein A1		K02689 | K02690 | K02691 | K02692 | K02693 | K02694 | K08940 | K08941 | K08942 | K08943		Photo
 Photosystem II	psbA, psbD photosystem II reaction center D1 protein [EC:1.10.3.9]		K02703 | K02704 | K02705 | K02706 | K02707 | K02708 | K08928 | K08929		Photo
 ammonia => nitrite	ammonia monooxygenase [EC:1.14.99.39] [RN:R00148]		EC:1.14.99.39		Nitrogen

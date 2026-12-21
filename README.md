@@ -226,7 +226,7 @@ When you add a Gene ID to a built-in sheet, or add a sheet to `src/dram_rules/da
 
 Rules can be defined across multiple lines if they are enclosed in double quotes (`"`), they do not have to be enclosed in quotes if contained on a single line. White space can be used for formatting.
 
-You can convert a KEGG module definition to a DRAM rule by first substituting the commas (`,`) for pipes (`|`), and then the pluses (`+`) for ampersands (`&`), then substitue the spaces (` `) for commas (`,`). Substitute parenthesis for brackers (`(`) for (`[`) and (`)`) for (`]`). For example, the KEGG module definition for M00422 is:
+You can convert a KEGG module definition to a DRAM rule by first substituting the commas (`,`) for pipes (`|`), and then the pluses (`+`) for ampersands (`&`), then substitue the spaces (` `) for commas (`,`). Parentheses stay as they are. For example, the KEGG module definition for M00422 is:
 
 ```
 (K00844,K12407,K00845,K25026,K00886,K08074,K00918) (K01810,K06859,K13810,K15916) (K00850,K16370,K21071,K24182,K00918) (K01623,K01624,K11645,K16305,K16306) K01803 ((K00134,K00150) K00927,K11389) (K01834,K15633,K15634,K15635) (K01689,K27394) (K00873,K12406)
@@ -235,11 +235,11 @@ You can convert a KEGG module definition to a DRAM rule by first substituting th
 becomes:
 
 ```
-[K00844|K12407|K00845|K25026|K00886|K08074|K00918],[K01810|K06859|K13810|K15916] [K00850|K16370|K21071|K24182|K00918],[K01623|K01624|K11645|K16305|K16306],K01803 [[K00134|K00150],K00927|K11389],[K01834|K15633|K15634|K15635],[K01689|K27394] [K00873|K12406]
+(K00844|K12407|K00845|K25026|K00886|K08074|K00918),(K01810|K06859|K13810|K15916),(K00850|K16370|K21071|K24182|K00918),(K01623|K01624|K11645|K16305|K16306),K01803,((K00134|K00150),K00927|K11389),(K01834|K15633|K15634|K15635),(K01689|K27394),(K00873|K12406)
 ```
 
 #### No Implicit Boolean Precedence
 
-Sometimes DRAM's rules parsing can be stricter about binary operator grouping than KEGG module definitions. This is mostly to prevent confusion on the order of ANDs and ORs with custom rules. For example, `A | B | C & D` is not a valid rule because though most parsing languages (include KEGG module definitions) would parse that as `A | B | [C & D]`, it can and has caused confusion. In DRAM's rules parsing, you would need to add brackets to make the grouping explicit: `A | B | [C & D]`. So, when converting KEGG module definitions to DRAM rules, you may need to add brackets to make the grouping explicit sometimes. See the [DRAM Rules Parsing Page](https://dramit.readthedocs.io/en/latest/rules_parser.html#core-design-principle-no-implicit-boolean-precedence) for more information on the rules parsing syntax and how to write rules.
+Sometimes DRAM's rules parsing can be stricter about binary operator grouping than KEGG module definitions. This is mostly to prevent confusion on the order of ANDs and ORs with custom rules. For example, `A | B | C & D` is not a valid rule because though most parsing languages (include KEGG module definitions) would parse that as `A | B | (C & D)`, it can and has caused confusion. In DRAM's rules parsing, you would need to add parentheses to make the grouping explicit: `A | B | (C & D)`. So, when converting KEGG module definitions to DRAM rules, you may need to add parentheses to make the grouping explicit sometimes. See the [DRAM Rules Parsing Page](https://dramit.readthedocs.io/en/latest/rules_parser.html#core-design-principle-no-implicit-boolean-precedence) for more information on the rules parsing syntax and how to write rules.
 
 DRAM Parsing will also warn you and error if your rules file is not grouped properly.

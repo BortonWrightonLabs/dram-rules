@@ -38,19 +38,19 @@ as `regex=false`, are optional and given by keyword.
 
 ## Gene Sets
 
-`percent` and `at_least` take a **gene set**: a bracketed list whose parts
+`percent` and `at_least` take a **gene set**: a parenthesized list whose parts
 are separated by commas or by `|`. Each part is counted separately:
 
 ```text
-[K00399, K00400, K00401]       three parts
-[K00399 | K00400 | K00401]     three parts
-[K00399, [K00401 & K00402]]    two parts; the second is present only when both genes are
+(K00399, K00400, K00401)       three parts
+(K00399 | K00400 | K00401)     three parts
+(K00399, (K00401 & K00402))    two parts; the second is present only when both genes are
 @CytochromeCOxidase            the parts of the alias's list
 K00399                         one part
 ```
 
 A part that is a single gene counts that gene's matching genes in the sample (its
-hit count). A part that is an expression, such as `[K00401 & K00402]`, counts
+hit count). A part that is an expression, such as `(K00401 & K00402)`, counts
 as 1 when the expression is true and 0 otherwise.
 
 ## Per-Sample Functions
@@ -62,7 +62,7 @@ integer percentage.
 
 ```text
 percent(50, @CytochromeCOxidase)
-percent(60, [A & B, C | D, E])
+percent(60, (A & B, C | D, E))
 ```
 
 In the second example the set has three parts: `A & B`, `C | D` and `E`.
@@ -82,13 +82,13 @@ one copy of `C`. Two parts are present, but there are three matching genes in
 total. With a threshold of three, the modes differ:
 
 ```text
-at_least(3, [A, B, C])
-at_least(3, [A, B, C], mode=COUNTS)
+at_least(3, (A, B, C))
+at_least(3, (A, B, C), mode=COUNTS)
 ```
 
 The first expression is false because only `A` and `C` are present. The second
 is true because their counts sum to three. A part that is an expression, such
-as `[A | B]`, contributes at most one in both modes. `mode` is not case
+as `(A | B)`, contributes at most one in both modes. `mode` is not case
 sensitive.
 
 ### `tax(label, regex=false)`

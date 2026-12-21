@@ -4,7 +4,7 @@ A	a1	@a2 & @a3	grp
 	a3	not(@b4)	grp
 B	b1	@b2 | @b4	grp
 	b2	percent(50,@b3)	grp
-	b3	K00399,[K00401 & K00402 & [K00333 | K03421] & [K03422 | K13380]],K00400,K00401,K00402,K03421,K03422	grp
+	b3	K00399,(K00401 & K00402 & (K00333 | K03421) & (K03422 | K13380)),K00400,K00401,K00402,K03421,K03422	grp
 	b4	K02591 | K02586 | K02588	grp
 C	c1	@c2	grp
 	c2	@c3 -> filter_compare(heme_regulatory_motif_count, >=, 2) -> count_rows(>=, 2)	grp

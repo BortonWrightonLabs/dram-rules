@@ -9,7 +9,7 @@ step_expr: expr ("," expr)+               -> step_
 ?expr: bool_expr
      | bool_expr ("->" call)+             -> pipe_
 
-// A chain is all-or or all-and; mixing needs brackets: [a | b] & c
+// A chain is all-or or all-and; mixing needs parentheses: (a | b) & c
 ?bool_expr: or_expr
           | and_expr
           | atom
@@ -19,9 +19,7 @@ and_expr: atom ("&" atom)+                -> and_
 
 ?atom: call
      | literal
-     // Every Gene ID inside counts only hits in `columns`: kegg_id@[A & B]
-     | columns "@" "[" expr "]"           -> scoped
-     | columns "@" "[" step_expr "]"      -> scoped
+     // Every Gene ID inside counts only hits in `columns`: kegg_id@(A & B)
      | columns "@" "(" expr ")"           -> scoped
      | columns "@" "(" step_expr ")"      -> scoped
      // Holds when one gene (annotation row) satisfies everything inside: {K1 & K2}
@@ -29,8 +27,6 @@ and_expr: atom ("&" atom)+                -> and_
      | columns "@" "{" step_expr "}"      -> scoped_gene_group
      | "{" expr "}"                       -> gene_group
      | "{" step_expr "}"                  -> gene_group
-     | "[" expr "]"                       -> group
-     | "[" step_expr "]"                  -> group
      | "(" expr ")"                       -> group
      | "(" step_expr ")"                  -> group
 
@@ -40,12 +36,8 @@ call: IDENT "(" [arg ("," arg)*] ")"      -> call
 ?arg: value
     | IDENT "=" value                     -> kwarg
 
-?value: list_lit
-      | expr
+?value: expr
       | OP                                -> op
-
-// list literal as a VALUE (requires at least one comma)
-list_lit: "[" expr ("," expr)+ "]"        -> step_
 
 ?literal: name_ref
         | NUMBER                          -> number
