@@ -364,16 +364,25 @@ def id_parser(column: str):
     returns an expression giving a list of ids per cell (see `parse_ids`). It is
     registered where `rule_function` registers, and returned unchanged.
     """
+    # Where the column is named, not where the function is defined: every
+    # `split_on(...)` parser is defined on the same line of this file.
+    caller = inspect.currentframe().f_back
+    source = f"{caller.f_code.co_filename}:{caller.f_lineno}"
+    if not isinstance(column, str):
+        raise RuleFunctionError(
+            f'{source}: @id_parser needs the column it reads: @id_parser("mydb_id")'
+        )
 
     def decorate(func: Callable[[str], pl.Expr]) -> Callable[[str], pl.Expr]:
-        _registering_into.get().add_parser(_build_id_parser(func, column))
+        _registering_into.get().add_parser(_build_id_parser(func, column, source))
         return func
 
     return decorate
 
 
-def _build_id_parser(func: Callable[[str], pl.Expr], column: str) -> IdParser:
-    source = _source(func)
+def _build_id_parser(
+    func: Callable[[str], pl.Expr], column: str, source: str
+) -> IdParser:
     where = f"{source}: ID parser for '{column}'"
     # Replacing a built-in parser would change the built-in sheets' results.
     if column in ID_PARSERS:
@@ -390,6 +399,9 @@ def _build_id_parser(func: Callable[[str], pl.Expr], column: str) -> IdParser:
             raise TypeError(
                 f"must give a list of text per cell, not {empty.schema[column]}"
             )
+        # `implode()` and the like would give every gene the whole column's ids.
+        if empty.height:
+            raise ValueError("must give a list per cell, not one for the whole column")
     except Exception as e:
         raise RuleFunctionError(f"{where}: {e}") from e
     return IdParser(column, func, source)

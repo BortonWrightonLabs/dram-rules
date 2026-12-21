@@ -82,11 +82,32 @@ def test_two_files_parsing_one_column_is_an_error(tmp_path):
         compile_rule("K1", *paths)
 
 
+def test_two_files_splitting_one_column_differently_is_an_error(tmp_path):
+    code = """
+        from dram_rules.rules_api import id_parser, split_on
+
+        id_parser("mydb_id")(split_on("{sep}"))
+    """
+    paths = [
+        write(tmp_path, f"{name}.py", code.format(sep=sep))
+        for name, sep in (("one", ";"), ("two", ","))
+    ]
+    with pytest.raises(RuleFunctionError, match="two.py:4.*mydb_id.*one.py:4"):
+        compile_rule("K1", *paths)
+
+
+def test_an_id_parser_without_its_column_is_an_error(tmp_path):
+    path = write(tmp_path, "parsers.py", FAMILIES.replace('("mydb_id")', ""))
+    with pytest.raises(RuleFunctionError, match="parsers.py:5.*needs the column"):
+        compile_rule("K1", path)
+
+
 @pytest.mark.parametrize(
     "column, returns, message",
     [
         ("kegg_id", 'pl.col(col).str.split(",")', "already reads 'kegg_id'"),
         ("scaffold", 'pl.col(col).str.split(",")', "never searched"),
+        ("x_id", "pl.col(col).implode()", "whole column"),
         ("x_id", "pl.col(col)", "list of text"),
         ("x_id", "col", "Polars expression"),
         ("x_id", "pl.col(col).nonsense()", "nonsense"),
