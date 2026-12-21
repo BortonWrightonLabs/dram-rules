@@ -6,14 +6,8 @@ import pytest
 
 from dram_rules.cli import COMMON_RULES, ECOSYSTEMS, TRAITS_SHEET, VISUALIZE_ONLY_ECOS
 from dram_rules.make_summarize import SUMMARIZE_SHEETS_DIR, TOPICS, load_rule_sheet
-from dram_rules.rule_parser.rules import (
-    CompiledRules,
-    Name,
-    RuleError,
-    load_rules,
-    prepare_present_map_df,
-)
-from dram_rules.rules_api import ID_PARSERS, parse_ids
+from dram_rules.rule_parser.rules import Name, load_rules, prepare_present_map_df
+from dram_rules.rules_api import ID_PARSERS, CompiledRules, RuleError, parse_ids
 
 DATA_DIR = Path(__file__).parent / "data"
 
@@ -388,6 +382,7 @@ def test_square_brackets_are_rejected_naming_parentheses(rule):
 
 def test_an_alias_can_hold_a_gene_set():
     compiled = CompiledRules.from_rules(
+        common_rules_path=None,
         rules=pl.DataFrame(
             {
                 "name": ["written out", "by alias", ""],
@@ -399,7 +394,7 @@ def test_an_alias_can_hold_a_gene_set():
                 ],
                 "group": ["g", "g", None],
             }
-        ).lazy()
+        ).lazy(),
     )
     assert str(compiled.rules["written out"]) == str(compiled.rules["by alias"])
     assert compiled.features_by_rules["by alias"] == {"K1", "K2", "K3"}
@@ -463,7 +458,7 @@ def test_backup_group_col_fills_nulls_without_mutating_defaults():
     ).lazy()
 
     for _ in range(2):
-        compiled = CompiledRules.from_rules(rules=rules)
+        compiled = CompiledRules.from_rules(rules=rules, common_rules_path=None)
         # topic_ecosystem is the group col; its null is filled from module.
         assert compiled.df["topic_ecosystem"].to_list() == ["eco", "mod_b"]
     assert BACKUP_GROUPBY_COLUMNS == before

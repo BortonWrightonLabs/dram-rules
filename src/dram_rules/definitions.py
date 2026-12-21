@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 # Standard library only: DRAM imports this module in containers without
 # dram-rules' dependencies (its column ordering keeps Sample Columns last).
 
 # Annotations columns headed `sample:<name>` hold one Sample's abundances.
 SAMPLE_COLUMN_PREFIX = "sample:"
+COMMON_RULES = Path(__file__).parent / "data/rules_common.tsv"
 DEFAULT_LABEL_COLUMN = "name"
 BACKUP_LABEL_COLUMNS = ["label", "gene_id"]
 DEFAULT_ALIAS_COLUMN = "alias"

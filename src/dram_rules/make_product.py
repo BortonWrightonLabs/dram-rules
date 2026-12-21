@@ -20,7 +20,8 @@ from dram_rules.processing.process_annotations import (
     build_taxonomy_df_pl,
     build_tree_pl,
 )
-from dram_rules.rule_parser.rules import CompiledRules, RuleResults
+from dram_rules.rule_parser.rules import RuleResults
+from dram_rules.rules_api import CompiledRules
 
 logger = logging.getLogger(__name__)
 

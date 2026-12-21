@@ -96,6 +96,9 @@ dram-rules --annotations <path/to/annotations.tsv> --output_dir <path/to/output/
 
 #### Choosing Rule Sheets
 
+Python scripts and Hooks can [compile and inspect Rule Sheets](docs/python_api.md)
+through `dram_rules.rules_api`.
+
 - `--ecos` picks Ecosystem Sheets, comma separated: one per file in `src/dram_rules/data/ecosystems/`, named after it (such as `gut` or `bgc`; `dram-rules --help` lists them all), or `all` for every one of them. A sheet named twice, as in `all,gut`, runs once. Visualize and summarize share it: visualize draws each sheet, and summarize [derives its summary](#derived-summarize-sheets) from the same sheet. When it is left out, visualize uses `default` (the gut sheet) and summarize uses all of them. `legacy` (the older all-in-one sheet) and `default` are for visualize only: summarize skips them with a warning.
 - `--topics` picks built-in topic Summarize Sheets for summarize: such as `energy` or `env` (`dram-rules --help` lists them all), or `all` for every one of them. `default`, the default, is also every one.
 - `--viz_custom`, `--traits_custom` and `--sum_custom` each add your own sheets, comma separated, to their refinement. They add to the built-in sheets rather than replace them. Pass `--ecos none` or `--topics none` to run only your own sheets. With `--sum`, each `--viz_custom` sheet also gets a derived summary.

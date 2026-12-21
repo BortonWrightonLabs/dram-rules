@@ -15,14 +15,8 @@ from xlsxwriter import Workbook
 
 from dram_rules.definitions import TIER_COLUMN
 from dram_rules.hits import Hits
-from dram_rules.rule_parser.rules import (
-    CompiledRules,
-    Name,
-    RuleError,
-    RuleResults,
-    check_gene_level,
-    walk,
-)
+from dram_rules.rule_parser.rules import Name, RuleResults, check_gene_level, walk
+from dram_rules.rules_api import CompiledRules, RuleError
 
 logger = logging.getLogger(__name__)
 

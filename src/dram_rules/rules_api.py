@@ -31,20 +31,27 @@ import inspect
 import operator
 import types
 import typing
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
 import numpy as np
 import polars as pl
 
-from dram_rules.definitions import SAMPLE_COLUMN_PREFIX
+from dram_rules.definitions import (
+    BACKUP_GROUPBY_COLUMNS,
+    COMMON_RULES,
+    DEFAULT_LABEL_COLUMN,
+    SAMPLE_COLUMN_PREFIX,
+)
+from dram_rules.rule_parser import Expr
 
 __all__ = [
     "ArgKind",
     "Column",
+    "CompiledRules",
     "FunctionRegistry",
     "GeneSet",
     "GeneSetGenes",
@@ -934,3 +941,78 @@ def cluster(
 
 
 __all__.extend(function.name for function in default_functions)
+
+
+@dataclass(frozen=True)
+class CompiledRules:
+    rules: dict[str, Expr]  # compiled top-level rules, aliases expanded
+    needed_features: set[str]  # gene IDs any rule looks up, uppercase
+    needed_features_raw: set[str]  # the same, as written in the rules
+    features_by_rules: dict[str, set[str]]
+    df: pl.DataFrame
+    # Parsed `rule_options` JSON per rule name; rules without options are absent.
+    rule_options: dict[str, dict] = field(default_factory=dict)
+    functions: FunctionRegistry = field(default_factory=lambda: default_functions)
+    label_col: str = DEFAULT_LABEL_COLUMN  # the sheet's label column, as found
+    group_col: str | None = None  # the sheet's Group column, as found
+
+    @property
+    def reads_rows(self) -> bool:
+        """Whether any rule calls a function that reads annotation rows."""
+        from dram_rules.rule_parser.rules import BoundCall, GeneGroup, walk
+
+        return any(
+            (isinstance(node, BoundCall) and node.function.rows_param is not None)
+            or (isinstance(node, GeneGroup) and node.reads_rows)
+            for expr in self.rules.values()
+            for node in walk(expr)
+        )
+
+    @classmethod
+    def from_rules(
+        cls,
+        rules_path: str | Path | None = None,
+        rules: pl.DataFrame | pl.LazyFrame | None = None,
+        label_col: str | None = None,
+        alias_col: str | None = None,
+        group_col=None,
+        group_col_backups=BACKUP_GROUPBY_COLUMNS,
+        functions: FunctionRegistry | None = None,
+        function_files: Sequence[str | Path] = (),
+        common_rules_path: str | Path | None = COMMON_RULES,
+        **kwargs,
+    ) -> CompiledRules:
+        """Load, expand and compile a rule sheet (other arguments as for `load_rules`).
+
+        Supply a TSV path or a Polars frame via `rules`. The default Common
+        Alias Sheet matches the CLI. Pass `common_rules_path=None` to omit it.
+
+        The label, alias and Group columns are the first of their default and
+        backups the sheet has (`definitions.py`), unless given; a given column
+        the sheet lacks, or no Group column at all, is a RuleError.
+        `functions` are the functions rules may call (default: the built-ins);
+        `function_files` are Python files of extra `@rule_function`s and
+        `@id_parser`s to add.
+        """
+        from dram_rules.rule_parser.rules import _scan_rules_tsv, compile_rules
+
+        if functions is None:
+            functions = default_functions
+        functions = functions.with_files(function_files)
+        if rules_path is not None and rules is None:
+            sheet = _scan_rules_tsv(rules_path)
+        elif rules is not None and rules_path is None:
+            sheet = rules.lazy()
+        else:
+            raise RuleError("Give exactly one of rules_path or rules")
+        return compile_rules(
+            cls,
+            sheet,
+            functions,
+            label_col,
+            alias_col,
+            group_col,
+            group_col_backups,
+            common_rules_path,
+            **kwargs,
+        )

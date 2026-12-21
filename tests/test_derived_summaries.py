@@ -8,7 +8,7 @@ import pytest
 from click.testing import CliRunner
 
 from dram_rules import cli, make_summarize
-from dram_rules.rule_parser.rules import RuleError
+from dram_rules.rules_api import RuleError
 
 # bin1: two mcrA genes (one also cyc2), a GH18 chitinase, a cyc2-only gene.
 ANNOTATIONS = """\

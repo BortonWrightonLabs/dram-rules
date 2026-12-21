@@ -8,12 +8,14 @@ import polars as pl
 import pytest
 
 from dram_rules.rule_parser import rules
-from dram_rules.rule_parser.rules import (
+from dram_rules.rule_parser.rules import Evaluator
+from dram_rules.rules_api import (
     CompiledRules,
-    Evaluator,
+    FunctionRegistry,
     RuleError,
+    RuleFunctionError,
+    default_functions,
 )
-from dram_rules.rules_api import FunctionRegistry, RuleFunctionError, default_functions
 
 SAMPLES = ["g1", "g2"]
 
@@ -860,7 +862,8 @@ def test_gene_ids_without_hits_are_numbers_to_functions(tmp_path):
 
 def _sheet(text: str) -> CompiledRules:
     return CompiledRules.from_rules(
-        rules=pl.read_csv(textwrap.dedent(text).encode(), separator="\t").lazy()
+        common_rules_path=None,
+        rules=pl.read_csv(textwrap.dedent(text).encode(), separator="\t").lazy(),
     )
 
 

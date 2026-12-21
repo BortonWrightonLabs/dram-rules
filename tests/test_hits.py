@@ -6,7 +6,7 @@ import polars as pl
 import pytest
 
 from dram_rules.hits import Hits
-from dram_rules.rule_parser.rules import CompiledRules, RuleError
+from dram_rules.rules_api import CompiledRules, RuleError
 
 ANNOTATIONS = """\
 query_id\tinput_fasta\tkegg_id\tCompleteness
