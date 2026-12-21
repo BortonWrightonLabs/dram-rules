@@ -19,6 +19,7 @@ from dram_rules.definitions import (
     BACKUP_ALIAS_COLUMNS,
     BACKUP_GROUPBY_COLUMNS,
     BACKUP_LABEL_COLUMNS,
+    COMMON_RULES,
     DEFAULT_ALIAS_COLUMN,
     DEFAULT_GROUPBY_COLUMN,
     DEFAULT_LABEL_COLUMN,
@@ -912,16 +913,20 @@ class CompiledRules:
     def from_rules(
         cls,
         rules_path: str | Path | None = None,
-        rules: pl.LazyFrame | None = None,
+        rules: pl.DataFrame | pl.LazyFrame | None = None,
         label_col: str | None = None,
         alias_col: str | None = None,
         group_col=None,
         group_col_backups=BACKUP_GROUPBY_COLUMNS,
         functions: FunctionRegistry | None = None,
         function_files: Sequence[str | Path] = (),
+        common_rules_path: str | Path | None = COMMON_RULES,
         **kwargs,
     ) -> CompiledRules:
         """Load, expand and compile a rule sheet (other arguments as for `load_rules`).
+
+        Supply a TSV path or a Polars frame via `rules`. The default Common
+        Alias Sheet matches the CLI. Pass `common_rules_path=None` to omit it.
 
         The label, alias and Group columns are the first of their default and
         backups the sheet has (`definitions.py`), unless given; a given column
@@ -933,7 +938,12 @@ class CompiledRules:
         if functions is None:
             functions = builtin_functions()
         functions = functions.with_files(function_files)
-        sheet = _scan_rules_tsv(rules_path) if rules_path else rules
+        if rules_path is not None and rules is None:
+            sheet = _scan_rules_tsv(rules_path)
+        elif rules is not None and rules_path is None:
+            sheet = rules.lazy()
+        else:
+            raise RuleError("Give exactly one of rules_path or rules")
         columns = sheet.collect_schema().names()
         given = [label_col, alias_col, group_col]
         if missing := [c for c in given if c and c not in columns]:
@@ -943,8 +953,14 @@ class CompiledRules:
             (c for c in [DEFAULT_ALIAS_COLUMN, *BACKUP_ALIAS_COLUMNS] if c in columns),
             DEFAULT_ALIAS_COLUMN,
         )
+        if kwargs.get("common_rules") is not None:
+            common_rules_path = None
         definitions, rules, df = load_rules(
-            rules=sheet, label_col=label_col, alias_col=alias_col, **kwargs
+            rules=sheet,
+            label_col=label_col,
+            alias_col=alias_col,
+            common_rules_path=common_rules_path,
+            **kwargs,
         )
         compiler = RuleCompiler(functions)
 

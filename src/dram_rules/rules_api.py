@@ -42,9 +42,23 @@ import polars as pl
 
 from dram_rules.definitions import SAMPLE_COLUMN_PREFIX
 
+if typing.TYPE_CHECKING:
+    from dram_rules.rule_parser.rules import CompiledRules
+
+
+def __getattr__(name: str):
+    """Defer the compiler import because it uses the function types below."""
+    if name == "CompiledRules":
+        from dram_rules.rule_parser.rules import CompiledRules
+
+        return CompiledRules
+    raise AttributeError(name)
+
+
 __all__ = [
     "ArgKind",
     "Column",
+    "CompiledRules",
     "FunctionRegistry",
     "GeneSet",
     "GeneSetGenes",

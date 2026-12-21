@@ -860,7 +860,8 @@ def test_gene_ids_without_hits_are_numbers_to_functions(tmp_path):
 
 def _sheet(text: str) -> CompiledRules:
     return CompiledRules.from_rules(
-        rules=pl.read_csv(textwrap.dedent(text).encode(), separator="\t").lazy()
+        common_rules_path=None,
+        rules=pl.read_csv(textwrap.dedent(text).encode(), separator="\t").lazy(),
     )
 
 

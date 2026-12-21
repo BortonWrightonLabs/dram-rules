@@ -14,6 +14,7 @@ from xlsxwriter.exceptions import DuplicateWorksheetName, InvalidWorksheetName
 from dram_rules import make_summarize
 from dram_rules.definitions import (
     BACKUP_FASTA_COLUMNS,
+    COMMON_RULES,
     DEFAULT_FASTA_COLUMN,
     SUMMARIZE_DIR,
     TRAITS_DIR,
@@ -32,7 +33,6 @@ from dram_rules.rule_parser.rules import (
     RuleError,
 )
 
-COMMON_RULES = Path(__file__).parent / "data/rules_common.tsv"
 TRAITS_SHEET = Path(__file__).parent / "data/traits_rules.tsv"
 # The built-in ecosystem sheets by --ecos name: every sheet in the folder.
 ECOSYSTEMS = {
