@@ -690,6 +690,38 @@ EC:4.1.3.25	(S)-citramalyl-CoA lyase [EC:4.1.3.25]
 EC:4.2.1.148	2-methylfumaryl-CoA hydratase [EC:4.2.1.148]
 EC:5.4.1.3	2-methylfumaryl-CoA isomerase [EC:5.4.1.3]
 EC:4.2.1.153	3-methylfumaryl-CoA hydratase [EC:4.2.1.153]
+AA0	Auxiliary Activities family 0
+CBM85	Carbohydrate-Binding Module family 85
+EC:1.3.1.57	phloroglucinol reductase
+EC:1.97.1.2	pyrogallol transhydroxylase
+K00002	alcohol dehydrogenase (NADP+) [EC:1.1.1.2]
+K00699	glucuronosyltransferase [EC:2.4.1.17]
+K00860	adenylylsulfate kinase [EC:2.7.1.25]
+K00955	bifunctional enzyme CysN/CysC [EC:2.7.7.4 2.7.1.25]
+K01195	beta-glucuronidase [EC:3.2.1.31]
+K01846	methylaspartate mutase sigma subunit [EC:5.4.99.1]
+K02492	glutamyl-tRNA reductase [EC:1.2.1.70]
+K02634	apocytochrome f
+K02635	cytochrome b6
+K02636	cytochrome b6-f complex iron-sulfur subunit [EC:7.1.1.6]
+K02637	cytochrome b6-f complex subunit 4
+K02638	plastocyanin
+K02639	ferredoxin
+K02640	cytochrome b6-f complex subunit 5
+K02641	ferredoxin--NADP+ reductase [EC:1.18.1.2]
+K02642	cytochrome b6-f complex subunit 6
+K02643	cytochrome b6-f complex subunit 7
+K03331	L-xylulose reductase [EC:1.1.1.10]
+K03689	cytochrome b6-f complex subunit 8
+K04835	methylaspartate ammonia-lyase [EC:4.3.1.2]
+K12447	UDP-sugar pyrophosphorylase [EC:2.7.7.64]
+K13247	L-gulonate 3-dehydrogenase [EC:1.1.1.45]
+K14163	bifunctional glutamyl/prolyl-tRNA synthetase [EC:6.1.1.17 6.1.1.15]
+K14756	klotho [EC:3.2.1.31]
+K16190	glucuronokinase [EC:2.7.1.43]
+K19268	methylaspartate mutase epsilon subunit [EC:5.4.99.1]
+K19280	succinyl-CoA:mesaconate CoA transferase [EC:2.8.3.26]
+K19281	beta-methylmalyl-CoA/(S)-malyl-CoA lyase [EC:4.1.3.24]
 FeoB_Gate	fegenie db:Iron acquisition - iron transport; FeoB
 DFE_0464	fegenie db:Iron reduction; DFE_0461-0465
 DFE_0465	fegenie db:Iron reduction; DFE_0461-0465
