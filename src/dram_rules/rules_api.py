@@ -31,34 +31,22 @@ import inspect
 import operator
 import types
 import typing
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
 import numpy as np
 import polars as pl
 
-from dram_rules.definitions import SAMPLE_COLUMN_PREFIX
-
-if typing.TYPE_CHECKING:
-    from dram_rules.hits import Hits
-    from dram_rules.rule_parser.rules import CompiledRules, RuleResults
-
-
-def __getattr__(name: str):
-    """Defer the compiler import because it uses the function types below."""
-    if name not in __all__:
-        raise AttributeError(name)
-    if name == "Hits":
-        from dram_rules.hits import Hits
-
-        return Hits
-    from dram_rules.rule_parser import rules
-
-    return getattr(rules, name)
-
+from dram_rules.definitions import (
+    BACKUP_GROUPBY_COLUMNS,
+    COMMON_RULES,
+    DEFAULT_LABEL_COLUMN,
+    SAMPLE_COLUMN_PREFIX,
+)
+from dram_rules.rule_parser import Expr
 
 __all__ = [
     "ArgKind",
@@ -858,3 +846,316 @@ def id_columns(columns: Iterable[str]) -> list[str]:
         and col not in NON_ID_ANNOTATION_COLUMNS
         and not col.startswith(SAMPLE_COLUMN_PREFIX)
     ]
+
+
+@rule_function
+def percent(n: int, genes: GeneSet) -> PerSample:
+    """At least `n` percent of the set's parts are present."""
+    return genes.present.mean(axis=1) >= n / 100.0
+
+
+@rule_function
+def at_least(
+    n: int, genes: GeneSet, mode: Literal["PRESENCE", "COUNTS"] = "PRESENCE"
+) -> PerSample:
+    """PRESENCE: at least `n` of the set's parts are present.
+    COUNTS: the parts' hit counts add up to at least `n`."""
+    hits = genes.counts if mode == "COUNTS" else genes.present
+    return hits.sum(axis=1) >= n
+
+
+@rule_function(needs_columns=("taxonomy",))
+def tax(rows: Rows, label: str, regex: bool = False) -> PerSample:
+    """Any of the sample's rows has a taxonomy containing `label` (plain text
+    unless `regex=true`)."""
+    matches = pl.col("taxonomy").cast(pl.String).str.contains(label, literal=not regex)
+    return rows.per_sample(matches.any(), fill=False)
+
+
+@rule_function
+def filter_contains(col: Column, text: str, regex: bool = False) -> RowFilter:
+    """Rows whose `col` contains `text` (plain text unless `regex=true`)."""
+    return pl.col(col).cast(pl.String).str.contains(text, literal=not regex)
+
+
+@rule_function
+def filter_compare(col: Column, op: Op, value: float) -> RowFilter:
+    """Rows whose numeric `col` compares to `value` with `op`, e.g. `>=`."""
+    return op(pl.col(col).cast(pl.Float64), value)
+
+
+@rule_function
+def count_rows(rows: Rows, op: Op, n: float) -> PerSample:
+    """The sample's number of rows compares to `n` with `op`."""
+    return op(rows.per_sample(pl.len(), fill=0), n)
+
+
+@rule_function
+def sum_column(rows: Rows, col: Column, op: Op, value: float) -> PerSample:
+    """The total of `col` over the sample's rows compares to `value` with `op`."""
+    return op(rows.per_sample(pl.col(col).cast(pl.Float64).sum(), fill=0.0), value)
+
+
+@rule_function(needs_columns=("scaffold", "gene_number"))
+def cluster(
+    rows: Rows,
+    width: int | Literal["contig"],
+    genes: GeneSetGenes,
+    n: int = 0,
+    mode: Literal["PRESENCE", "COUNTS"] = "PRESENCE",
+) -> Genes:
+    """Some `width` genes in a row on one contig, or a whole contig, hold at
+    least `n` of the set's parts (0: all of them). COUNTS: at least `n` of those
+    genes hold any part."""
+    if mode == "COUNTS" and n == 0:
+        raise RuleError("cluster(): mode=COUNTS needs n, the number of genes")
+    n = n or len(genes.labels)
+    if width != "contig" and width < 1:
+        raise RuleError(f"cluster(): width must be at least 1 gene, got {width}")
+    most = len(genes.labels) if mode == "PRESENCE" else width
+    if n < 0 or (most != "contig" and n > most):
+        raise RuleError(f"cluster(): n={n} can never hold; it must be 0 to {most}")
+    contig = list(dict.fromkeys([rows.sample_col, "genome", "scaffold"]))
+    gene = list(dict.fromkeys([rows.sample_col, "genome", "query_id"]))
+    position = pl.col("gene_number").cast(pl.Int64)
+    found = pl.col("part" if mode == "PRESENCE" else "gene_number").n_unique()
+    placed = (
+        rows.df.lazy()
+        .select(*gene, "scaffold", position)
+        .drop_nulls()
+        .join(genes.genes.lazy(), on=gene)
+        .sort("gene_number")
+    )
+    if width == "contig":
+        return placed.filter(found.over(contig) >= n).collect()
+    windows = (
+        placed.sort(*contig, "gene_number")
+        .rolling("gene_number", period=f"{width}i", group_by=contig)
+        .agg(found=found)
+        .filter(pl.col("found") >= n)
+        .sort("gene_number")
+    )
+    return (
+        placed.join_asof(
+            windows,
+            on="gene_number",
+            by=contig,
+            strategy="forward",
+            tolerance=width - 1,
+            check_sortedness=False,
+        )
+        .drop_nulls("found")
+        .collect()
+    )
+
+
+__all__.extend(function.name for function in default_functions)
+
+
+@dataclass(frozen=True)
+class CompiledRules:
+    rules: dict[str, Expr]  # compiled top-level rules, aliases expanded
+    needed_features: set[str]  # gene IDs any rule looks up, uppercase
+    needed_features_raw: set[str]  # the same, as written in the rules
+    features_by_rules: dict[str, set[str]]
+    df: pl.DataFrame
+    # Parsed `rule_options` JSON per rule name; rules without options are absent.
+    rule_options: dict[str, dict] = field(default_factory=dict)
+    functions: FunctionRegistry = field(default_factory=lambda: default_functions)
+    label_col: str = DEFAULT_LABEL_COLUMN  # the sheet's label column, as found
+    group_col: str | None = None  # the sheet's Group column, as found
+
+    _filters: dict[str, Expr | None] = field(default_factory=dict, repr=False)
+
+    def row_filter(
+        self, alias: str, *, columns: Iterable[str] | None = None
+    ) -> pl.Expr:
+        """Build a Polars expression for an Alias named without its leading @.
+
+        Pass the available column names for the same pruning as a Rule Sheet.
+        If the filter as a whole is unavailable, raise RuleError.
+        """
+        from dram_rules.rule_parser.rules import row_filter
+
+        return row_filter(self, alias, columns)
+
+    @property
+    def reads_rows(self) -> bool:
+        """Whether any rule calls a function that reads annotation rows."""
+        from dram_rules.rule_parser.rules import BoundCall, GeneGroup, walk
+
+        return any(
+            (isinstance(node, BoundCall) and node.function.rows_param is not None)
+            or (isinstance(node, GeneGroup) and node.reads_rows)
+            for expr in self.rules.values()
+            for node in walk(expr)
+        )
+
+    @classmethod
+    def from_rules(
+        cls,
+        rules_path: str | Path | None = None,
+        rules: pl.DataFrame | pl.LazyFrame | None = None,
+        label_col: str | None = None,
+        alias_col: str | None = None,
+        group_col=None,
+        group_col_backups=BACKUP_GROUPBY_COLUMNS,
+        functions: FunctionRegistry | None = None,
+        function_files: Sequence[str | Path] = (),
+        common_rules_path: str | Path | None = COMMON_RULES,
+        **kwargs,
+    ) -> CompiledRules:
+        """Load, expand and compile a rule sheet (other arguments as for `load_rules`).
+
+        Supply a TSV path or a Polars frame via `rules`. The default Common
+        Alias Sheet matches the CLI. Pass `common_rules_path=None` to omit it.
+
+        The label, alias and Group columns are the first of their default and
+        backups the sheet has (`definitions.py`), unless given; a given column
+        the sheet lacks, or no Group column at all, is a RuleError.
+        `functions` are the functions rules may call (default: the built-ins);
+        `function_files` are Python files of extra `@rule_function`s and
+        `@id_parser`s to add.
+        """
+        from dram_rules.rule_parser.rules import _scan_rules_tsv, compile_rules
+
+        if functions is None:
+            functions = default_functions
+        functions = functions.with_files(function_files)
+        if rules_path is not None and rules is None:
+            sheet = _scan_rules_tsv(rules_path)
+        elif rules is not None and rules_path is None:
+            sheet = rules.lazy()
+        else:
+            raise RuleError("Give exactly one of rules_path or rules")
+        return compile_rules(
+            cls,
+            sheet,
+            functions,
+            label_col,
+            alias_col,
+            group_col,
+            group_col_backups,
+            common_rules_path,
+            **kwargs,
+        )
+
+
+EvaluationLevel = Literal["gene", "genome", "sample"]
+
+
+@dataclass(frozen=True, eq=False)
+class RuleResults(Mapping[str, pl.DataFrame]):
+    """A sheet's rules evaluated at one Evaluation Level: one frame per Group,
+    keyed by the Group's value, in sheet order. It names the frames' columns,
+    so readers don't need to look for them."""
+
+    groups: dict[str, pl.DataFrame]
+    label: str  # the column of the rules' labels
+    # The columns describing each rule, the same for every genome or sample:
+    # the label, the Group and any additional columns asked for.
+    rule_cols: tuple[str, ...]
+    # Per Group: its Presence ("present") or Coverage ("coverage_percentage")
+    # column; "gene_count" at the gene level.
+    value_cols: dict[str, str]
+    # sample_abundance, mean_sample_abundance, or the gene level's abundance
+    # struct; None without abundances.
+    abundance: str | None = None
+    # Genome and sample levels: the genes that made each rule hold, for its calls
+    # of functions returning `Genes`; None when no rule has one.
+    genes: pl.DataFrame | None = None
+
+    def __getitem__(self, group: str) -> pl.DataFrame:
+        return self.groups[group]
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self.groups)
+
+    def __len__(self) -> int:
+        return len(self.groups)
+
+
+@dataclass(frozen=True)
+class Hits:
+    """Build with `Hits.load`; evaluate sheets with `evaluate`."""
+
+    hits: pl.DataFrame  # query_id, genome, hit: one row per Hit
+    rows: pl.LazyFrame  # annotation and tRNA rows, for rules that read rows
+    genes: pl.LazyFrame  # annotation rows only, for Meta and taxonomy
+    genomes: list[str]  # annotation and tRNA genomes, sorted
+    samples: list[str] | None = None  # the mapping file's samples, if given
+    genome_hits: pl.DataFrame | None = None  # hits + mean_sample_abundance
+    sample_hits: pl.DataFrame | None = None  # hits + sample, sample_abundance
+    sample_rows: pl.LazyFrame | None = None  # rows, once per sample holding them
+    # query_id or genome, then one column per sample (missing as 0), for the gene level
+    abundances: pl.DataFrame | None = None
+
+    @classmethod
+    def load(
+        cls,
+        annotations: str | Path | pl.DataFrame | pl.LazyFrame,
+        sheets: Iterable[CompiledRules],
+        *,
+        fasta_column: str | None = None,
+        split_columns: dict[str, str] | None = None,
+        trna: Path | None = None,
+        mapping: Path | None = None,
+    ) -> Hits:
+        """The Hits of every Gene ID the `sheets` need. The genome column is
+        `fasta_column`, or when it isn't given the first of the default and its
+        backups; `trna` is a tRNAscan file
+        and `mapping` a mapping file of abundances per gene or per genome.
+        `split_columns` maps an annotation column to the separator between the
+        ids in its cells, for a column whose cells hold several. The sheets'
+        functions files can give a column a parser (`@id_parser`) instead.
+        Raises FastaColumnError for annotations without the `fasta_column`
+        named, and ValueError for annotations without a genome column, or a
+        mapping file that matches neither genes nor genomes."""
+        from dram_rules.hits import load_hits
+
+        return load_hits(
+            cls, annotations, sheets, fasta_column, split_columns, trna, mapping
+        )
+
+    def evaluate(
+        self,
+        compiled: CompiledRules,
+        level: EvaluationLevel,
+        additional_cols: list[str] | None = None,
+    ) -> RuleResults:
+        """`rules.evaluate` at `level`, with abundance when a mapping file was
+        given: Gene Abundance sums at the gene level, Sample Abundance at the
+        genome and sample levels. The sample level needs a mapping file."""
+        from dram_rules.rule_parser.rules import evaluate
+
+        if level == "sample":
+            if self.samples is None:
+                raise ValueError("The sample level needs a mapping file")
+            return evaluate(
+                compiled,
+                self.sample_hits,
+                self.sample_rows,
+                "sample",
+                self.samples,
+                additional_cols=additional_cols,
+                abundance_col="sample_abundance",
+            )
+        if level == "genome" and self.samples is not None:
+            return evaluate(
+                compiled,
+                self.genome_hits,
+                self.rows,
+                "genome",
+                self.genomes,
+                additional_cols=additional_cols,
+                abundance_col="mean_sample_abundance",
+            )
+        return evaluate(
+            compiled,
+            self.hits,
+            self.rows,
+            level,
+            self.genomes,
+            additional_cols=additional_cols,
+            gene_abundances=self.abundances if level == "gene" else None,
+        )

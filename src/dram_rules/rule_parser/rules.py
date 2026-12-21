@@ -7,9 +7,9 @@ import logging
 import operator
 import re
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Any, ClassVar, Literal
+from typing import Any, ClassVar
 
 import numpy as np
 import polars as pl
@@ -19,16 +19,18 @@ from dram_rules.definitions import (
     BACKUP_ALIAS_COLUMNS,
     BACKUP_GROUPBY_COLUMNS,
     BACKUP_LABEL_COLUMNS,
-    COMMON_RULES,
     DEFAULT_ALIAS_COLUMN,
     DEFAULT_GROUPBY_COLUMN,
     DEFAULT_LABEL_COLUMN,
     TIER_COLUMN,
 )
 from dram_rules.processing.process_annotations import scan_tsv
+from dram_rules.rule_parser import Expr
 from dram_rules.rules_api import (
     NON_ID_ANNOTATION_COLUMNS,
     ArgKind,
+    CompiledRules,
+    EvaluationLevel,
     FunctionRegistry,
     GeneSet,
     GeneSetGenes,
@@ -37,8 +39,8 @@ from dram_rules.rules_api import (
     Rows,
     RuleError,
     RuleFunction,
+    RuleResults,
     ValueKind,
-    default_functions,
     id_columns,
     match_key,
     parse_ids,
@@ -75,7 +77,6 @@ _REMOVED_FUNCTIONS = {
     "column_sum_values": "use sum_column(col, op, value), e.g. sum_column(col, >=, 10)",
 }
 
-EvaluationLevel = Literal["gene", "genome", "sample"]
 EVALUATION_LEVELS = ("gene", "genome", "sample")
 
 
@@ -85,24 +86,6 @@ EVALUATION_LEVELS = ("gene", "genome", "sample")
 # Every node prints as rule text (`str(node)`), for messages, and lists its
 # child nodes (`children()`), so tree walks are written once (`walk`).
 # ---------------------------------------------------------------------------
-
-
-@dataclass(frozen=True)
-class Expr:
-    """A node of a parsed rule."""
-
-    def children(self) -> tuple[Expr, ...]:
-        return ()
-
-    def with_children(self, children: tuple[Expr, ...]) -> Expr:
-        """A copy with new child nodes (same order as `children()`)."""
-        return self
-
-    def pprint(self):
-        """Pretty print the expression for debugging."""
-        from pprint import pprint
-
-        pprint(self)
 
 
 def walk(expr: Expr):
@@ -550,13 +533,6 @@ def _parse_rule_expr(parser: Lark, expr_str: str) -> Expr:
 # ---------------------------------------------------------------------------
 
 
-def builtin_functions() -> FunctionRegistry:
-    """The built-in rule functions, registered by importing their module."""
-    import dram_rules.rule_parser.functions  # noqa: F401
-
-    return default_functions
-
-
 def _word(expr: Expr) -> str | None:
     """A bare word or quoted string argument, as text."""
     if isinstance(expr, Name) and expr.qualifier is None:
@@ -886,178 +862,126 @@ def _scan_rules_tsv(path: str | Path) -> pl.LazyFrame:
     )
 
 
-@dataclass(frozen=True)
-class CompiledRules:
-    rules: dict[str, Expr]  # compiled top-level rules, aliases expanded
-    needed_features: set[str]  # gene IDs any rule looks up, uppercase
-    needed_features_raw: set[str]  # the same, as written in the rules
-    features_by_rules: dict[str, set[str]]
-    df: pl.DataFrame
-    # Parsed `rule_options` JSON per rule name; rules without options are absent.
-    rule_options: dict[str, dict] = field(default_factory=dict)
-    functions: FunctionRegistry = field(default_factory=builtin_functions)
-    label_col: str = DEFAULT_LABEL_COLUMN  # the sheet's label column, as found
-    group_col: str | None = None  # the sheet's Group column, as found
-    _filters: dict[str, Expr | None] = field(default_factory=dict, repr=False)
-
-    def row_filter(
-        self, alias: str, *, columns: Iterable[str] | None = None
-    ) -> pl.Expr:
-        """Build a Polars expression for an Alias named without its leading @.
-
-        Pass the available column names for the same pruning as a Rule Sheet.
-        If the filter as a whole is unavailable, raise RuleError.
-        """
-        if alias not in self._filters:
-            raise RuleError(f"Undefined alias: @{alias}")
-        expr = self._filters[alias]
+def row_filter(
+    compiled: CompiledRules, alias: str, columns: Iterable[str] | None
+) -> pl.Expr:
+    if alias not in compiled._filters:
+        raise RuleError(f"Undefined alias: @{alias}")
+    expr = compiled._filters[alias]
+    if expr is None:
+        raise RuleError(f"Alias '@{alias}' is not a row filter")
+    if columns is not None:
+        expr, missing = prune(expr, set(columns))
         if expr is None:
-            raise RuleError(f"Alias '@{alias}' is not a row filter")
-        if columns is not None:
-            expr, missing = prune(expr, set(columns))
-            if expr is None:
-                raise RuleError(
-                    f"Alias '@{alias}' requires missing columns: {', '.join(sorted(missing))}"
-                )
-        required = set()
-        for node in walk(expr):
-            if isinstance(node, BoundCall):
-                fn = node.function
-                if fn.needs_evaluation_context:
-                    raise RuleError(
-                        f"Alias '@{alias}' needs sheet evaluation for {fn.name}()"
-                    )
-                required.update(_call_columns(node))
-        mask = Evaluator([], {}, "genome", None).row_filter(expr)
-        if columns is None:
-            unchecked = required.difference(mask.meta.root_names())
-            if unchecked:
-                raise RuleError(
-                    f"Alias '@{alias}': pass columns to check {', '.join(sorted(unchecked))}"
-                )
-        return mask
-
-    @property
-    def reads_rows(self) -> bool:
-        """Whether any rule calls a function that reads annotation rows."""
-        return any(
-            (isinstance(node, BoundCall) and node.function.rows_param is not None)
-            or (isinstance(node, GeneGroup) and node.reads_rows)
-            for expr in self.rules.values()
-            for node in walk(expr)
-        )
-
-    @classmethod
-    def from_rules(
-        cls,
-        rules_path: str | Path | None = None,
-        rules: pl.DataFrame | pl.LazyFrame | None = None,
-        label_col: str | None = None,
-        alias_col: str | None = None,
-        group_col=None,
-        group_col_backups=BACKUP_GROUPBY_COLUMNS,
-        functions: FunctionRegistry | None = None,
-        function_files: Sequence[str | Path] = (),
-        common_rules_path: str | Path | None = COMMON_RULES,
-        **kwargs,
-    ) -> CompiledRules:
-        """Load, expand and compile a rule sheet (other arguments as for `load_rules`).
-
-        Supply a TSV path or a Polars frame via `rules`. The default Common
-        Alias Sheet matches the CLI. Pass `common_rules_path=None` to omit it.
-
-        The label, alias and Group columns are the first of their default and
-        backups the sheet has (`definitions.py`), unless given; a given column
-        the sheet lacks, or no Group column at all, is a RuleError.
-        `functions` are the functions rules may call (default: the built-ins);
-        `function_files` are Python files of extra `@rule_function`s and
-        `@id_parser`s to add.
-        """
-        if functions is None:
-            functions = builtin_functions()
-        functions = functions.with_files(function_files)
-        if rules_path is not None and rules is None:
-            sheet = _scan_rules_tsv(rules_path)
-        elif rules is not None and rules_path is None:
-            sheet = rules.lazy()
-        else:
-            raise RuleError("Give exactly one of rules_path or rules")
-        columns = sheet.collect_schema().names()
-        given = [label_col, alias_col, group_col]
-        if missing := [c for c in given if c and c not in columns]:
-            raise RuleError(f"No column {missing}, given as a custom column")
-        label_col = label_col or find_label_column(columns)
-        alias_col = alias_col or next(
-            (c for c in [DEFAULT_ALIAS_COLUMN, *BACKUP_ALIAS_COLUMNS] if c in columns),
-            DEFAULT_ALIAS_COLUMN,
-        )
-        if kwargs.get("common_rules") is not None:
-            common_rules_path = None
-        definitions, rules, df = load_rules(
-            rules=sheet,
-            label_col=label_col,
-            alias_col=alias_col,
-            common_rules_path=common_rules_path,
-            **kwargs,
-        )
-        compiler = RuleCompiler(functions)
-        filters = {}
-
-        # Check each alias on its own, so errors in unused aliases are found too.
-        for name, expr in definitions.items():
-            try:
-                compiled, kind = compiler.compile(expand_macros(expr, definitions))
-                filters[name] = compiled if kind is ValueKind.ROW_FILTER else None
-            except RuleError as e:
-                raise RuleError(f"Alias '@{name}': {e}") from None
-
-        rules_compiled, features_by_rules = {}, {}
-        for name, expr in rules.items():
-            try:
-                rule = compiler.compile_rule(expand_macros(expr, definitions))
-                rules_compiled[name] = rule
-                features_by_rules[name] = gene_ids(rule)
-                # By value, so a column (written, or from `col@(...)`) can't
-                # hide an alias name missing its '@'.
-                values = {n.value for n in walk(rule) if isinstance(n, Name)}
-                _check_not_alias_names(values, definitions)
-            except RuleError as e:
-                raise RuleError(f"Rule '{name}': {e}") from None
-        needed_features = set().union(*features_by_rules.values())
-
-        # Pick the group column: the default if present, else the first backup present.
-        # (Don't mutate group_col_backups: its default is the shared module-level list.)
-        if group_col is None:
-            group_col = next(
-                (c for c in [DEFAULT_GROUPBY_COLUMN, *group_col_backups] if c in df),
-                None,
-            )
-        if group_col is None:
             raise RuleError(
-                "No Group column: expected one of"
-                f" {[DEFAULT_GROUPBY_COLUMN, *group_col_backups]}"
+                f"Alias '@{alias}' requires missing columns: {', '.join(sorted(missing))}"
             )
-        # Fill nulls in the group column from the remaining backups, in order.
-        backups = [c for c in group_col_backups if c in df and c != group_col]
-        if backups:
-            df = df.with_columns(pl.coalesce(group_col, *backups).alias(group_col))
+    required = set()
+    for node in walk(expr):
+        if isinstance(node, BoundCall):
+            fn = node.function
+            if fn.needs_evaluation_context:
+                raise RuleError(
+                    f"Alias '@{alias}' needs sheet evaluation for {fn.name}()"
+                )
+            required.update(_call_columns(node))
+    mask = Evaluator([], {}, "genome", None).row_filter(expr)
+    if columns is None:
+        unchecked = required.difference(mask.meta.root_names())
+        if unchecked:
+            raise RuleError(
+                f"Alias '@{alias}': pass columns to check {', '.join(sorted(unchecked))}"
+            )
+    return mask
 
-        rule_options = _parse_rule_options(df, label_col)
-        _check_coverage_options(rule_options, df, label_col, group_col)
-        df = _with_tiers(df, label_col)
 
-        return cls(
-            rules=rules_compiled,
-            needed_features={item.upper() for item in needed_features},
-            needed_features_raw=needed_features,
-            features_by_rules=features_by_rules,
-            df=df,
-            rule_options=rule_options,
-            functions=functions,
-            _filters=filters,
-            label_col=label_col,
-            group_col=group_col,
+def compile_rules(
+    cls: type[CompiledRules],
+    sheet: pl.LazyFrame,
+    functions: FunctionRegistry,
+    label_col: str | None,
+    alias_col: str | None,
+    group_col: str | None,
+    group_col_backups: Sequence[str],
+    common_rules_path: str | Path | None,
+    **kwargs,
+) -> CompiledRules:
+    columns = sheet.collect_schema().names()
+    given = [label_col, alias_col, group_col]
+    if missing := [c for c in given if c and c not in columns]:
+        raise RuleError(f"No column {missing}, given as a custom column")
+    label_col = label_col or find_label_column(columns)
+    alias_col = alias_col or next(
+        (c for c in [DEFAULT_ALIAS_COLUMN, *BACKUP_ALIAS_COLUMNS] if c in columns),
+        DEFAULT_ALIAS_COLUMN,
+    )
+    if kwargs.get("common_rules") is not None:
+        common_rules_path = None
+    definitions, rules, df = load_rules(
+        rules=sheet,
+        label_col=label_col,
+        alias_col=alias_col,
+        common_rules_path=common_rules_path,
+        **kwargs,
+    )
+    compiler = RuleCompiler(functions)
+    filters = {}
+
+    # Check each alias on its own, so errors in unused aliases are found too.
+    for name, expr in definitions.items():
+        try:
+            compiled, kind = compiler.compile(expand_macros(expr, definitions))
+            filters[name] = compiled if kind is ValueKind.ROW_FILTER else None
+        except RuleError as e:
+            raise RuleError(f"Alias '@{name}': {e}") from None
+
+    rules_compiled, features_by_rules = {}, {}
+    for name, expr in rules.items():
+        try:
+            rule = compiler.compile_rule(expand_macros(expr, definitions))
+            rules_compiled[name] = rule
+            features_by_rules[name] = gene_ids(rule)
+            # By value, so a column (written, or from `col@(...)`) can't
+            # hide an alias name missing its '@'.
+            values = {n.value for n in walk(rule) if isinstance(n, Name)}
+            _check_not_alias_names(values, definitions)
+        except RuleError as e:
+            raise RuleError(f"Rule '{name}': {e}") from None
+    needed_features = set().union(*features_by_rules.values())
+
+    # Pick the group column: the default if present, else the first backup present.
+    # (Don't mutate group_col_backups: its default is the shared module-level list.)
+    if group_col is None:
+        group_col = next(
+            (c for c in [DEFAULT_GROUPBY_COLUMN, *group_col_backups] if c in df),
+            None,
         )
+    if group_col is None:
+        raise RuleError(
+            "No Group column: expected one of"
+            f" {[DEFAULT_GROUPBY_COLUMN, *group_col_backups]}"
+        )
+    # Fill nulls in the group column from the remaining backups, in order.
+    backups = [c for c in group_col_backups if c in df and c != group_col]
+    if backups:
+        df = df.with_columns(pl.coalesce(group_col, *backups).alias(group_col))
+
+    rule_options = _parse_rule_options(df, label_col)
+    _check_coverage_options(rule_options, df, label_col, group_col)
+    df = _with_tiers(df, label_col)
+
+    return cls(
+        rules=rules_compiled,
+        needed_features={item.upper() for item in needed_features},
+        needed_features_raw=needed_features,
+        features_by_rules=features_by_rules,
+        df=df,
+        rule_options=rule_options,
+        functions=functions,
+        _filters=filters,
+        label_col=label_col,
+        group_col=group_col,
+    )
 
 
 def find_label_column(columns: Sequence[str]) -> str:
@@ -1885,37 +1809,6 @@ def _available_rules(compiled: CompiledRules, columns: set[str]) -> dict[str, Ex
             ", ".join(names),
         )
     return available
-
-
-@dataclass(frozen=True, eq=False)
-class RuleResults(Mapping[str, pl.DataFrame]):
-    """A sheet's rules evaluated at one Evaluation Level: one frame per Group,
-    keyed by the Group's value, in sheet order. It names the frames' columns,
-    so readers don't need to look for them."""
-
-    groups: dict[str, pl.DataFrame]
-    label: str  # the column of the rules' labels
-    # The columns describing each rule, the same for every genome or sample:
-    # the label, the Group and any additional columns asked for.
-    rule_cols: tuple[str, ...]
-    # Per Group: its Presence ("present") or Coverage ("coverage_percentage")
-    # column; "gene_count" at the gene level.
-    value_cols: dict[str, str]
-    # sample_abundance, mean_sample_abundance, or the gene level's abundance
-    # struct; None without abundances.
-    abundance: str | None = None
-    # Genome and sample levels: the genes that made each rule hold, for its calls
-    # of functions returning `Genes`; None when no rule has one.
-    genes: pl.DataFrame | None = None
-
-    def __getitem__(self, group: str) -> pl.DataFrame:
-        return self.groups[group]
-
-    def __iter__(self) -> Iterator[str]:
-        return iter(self.groups)
-
-    def __len__(self) -> int:
-        return len(self.groups)
 
 
 def evaluate(

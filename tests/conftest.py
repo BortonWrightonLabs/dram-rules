@@ -2,11 +2,8 @@ import polars as pl
 import pytest
 
 from dram_rules.rule_parser import rules
-from dram_rules.rule_parser.rules import (
-    CompiledRules,
-    prepare_present_map_df,
-)
-from dram_rules.rules_api import ID_PARSERS
+from dram_rules.rule_parser.rules import prepare_present_map_df
+from dram_rules.rules_api import ID_PARSERS, CompiledRules
 
 
 @pytest.fixture
