@@ -96,6 +96,43 @@ def test_two_files_splitting_one_column_differently_is_an_error(tmp_path):
         compile_rule("K1", *paths)
 
 
+def test_sheets_with_their_own_functions_files_can_share_a_function_name(tmp_path):
+    code = """
+        from dram_rules.rules_api import GeneSet, PerSample, rule_function
+
+        @rule_function
+        def enough(genes: GeneSet) -> PerSample:
+            return genes.present.mean(axis=1) >= {least}
+    """
+    sheets = [
+        compile_rule(
+            "enough((FAM8.1, K1))",
+            write(tmp_path, f"{name}.py", code.format(least=least)),
+        )
+        for name, least in (("half", 0.5), ("all", 1))
+    ]
+    annotations = ANNOTATIONS.replace("|another", "")
+    hits = Hits.load(write(tmp_path, "anno.tsv", annotations), sheets)
+    found = [pl.concat(hits.evaluate(s, "genome").values()) for s in sheets]
+    assert [dict(zip(df["genome"], df["present"])) for df in found] == [
+        {"bin1": False, "bin2": True},
+        {"bin1": False, "bin2": False},
+    ]
+
+
+def test_a_parser_replaces_reading_a_column_by_its_ending(tmp_path):
+    path = write(tmp_path, "parsers.py", FAMILIES.replace("mydb_id", "mydb_acc"))
+    annotations = ANNOTATIONS.replace("mydb_id", "mydb_acc")
+    found = presence(tmp_path, "FAM7", path, annotations=annotations)
+    assert found == {"bin1": True, "bin2": False}
+
+
+def test_a_parser_for_the_genome_column_warns(tmp_path, caplog):
+    path = write(tmp_path, "parsers.py", FAMILIES.replace("mydb_id", "input_fasta"))
+    presence(tmp_path, "FAM7", path)
+    assert "input_fasta is the genome column" in caplog.text
+
+
 def test_an_id_parser_without_its_column_is_an_error(tmp_path):
     path = write(tmp_path, "parsers.py", FAMILIES.replace('("mydb_id")', ""))
     with pytest.raises(RuleFunctionError, match="parsers.py:5.*needs the column"):

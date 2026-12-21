@@ -410,14 +410,20 @@ A parser applies to every sheet in that run and nowhere else: a script or Hook
 calling `parse_ids` still passes the parser itself. These are errors when the
 file loads:
 
-- a column dram-rules has its own parser for, such as `kegg_id`, because
-  replacing it would change what the built-in sheets report;
+- a column dram-rules knows by name, such as `kegg_id`, because replacing its
+  parser would change what the built-in sheets report;
 - a column never searched for Gene IDs, such as `scaffold`;
 - two parsers for the same column;
 - a parser that doesn't return an expression giving a list of text per cell. It
   is tried on an empty column, so it can read only the column it is given.
 
-A parser for a column the annotations don't have is skipped with a warning.
+A parser for a column the annotations don't have, or for the genome column, is
+skipped with a warning.
+
+dram-rules reads columns ending in `_EC` or `_acc` by that ending: every EC
+number written `EC:3.2.1.4`, or one accession without its version. Your parser
+replaces that. For one of DRAM's own columns, such as `kegg_EC`, that can also
+change what the built-in sheets report.
 
 ## Security
 

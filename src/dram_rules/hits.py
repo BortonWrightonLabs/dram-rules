@@ -90,11 +90,14 @@ class Hits:
             raise ValueError(
                 f"the annotations have no {', '.join(missing)} column to split"
             )
-        user_functions = FunctionRegistry()
+        # Only the parsers are shared: each sheet calls its own functions, so two
+        # sheets can each have a function of the same name.
+        registered = FunctionRegistry()
         for s in sheets:
-            user_functions.update(s.functions)
+            for parser in s.functions.parsers.values():
+                registered.add_parser(parser)
         parsers = {}
-        for col, parser in user_functions.parsers.items():
+        for col, parser in registered.parsers.items():
             if col in (split_columns or {}):
                 raise ValueError(
                     f"{col} has both a separator to split by and an ID parser"
@@ -104,6 +107,11 @@ class Hits:
                 logger.warning(
                     f"The annotations have no {col} column for the ID parser at"
                     f" {parser.source}"
+                )
+            elif col == column:
+                logger.warning(
+                    f"{col} is the genome column, so the ID parser at"
+                    f" {parser.source} isn't used"
                 )
             parsers[col] = parser.fn
         parsers |= {col: split_on(sep) for col, sep in (split_columns or {}).items()}
