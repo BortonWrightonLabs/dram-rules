@@ -49,15 +49,15 @@ if typing.TYPE_CHECKING:
 
 def __getattr__(name: str):
     """Defer the compiler import because it uses the function types below."""
-    if name in ("CompiledRules", "RuleResults"):
-        from dram_rules.rule_parser import rules
-
-        return getattr(rules, name)
+    if name not in __all__:
+        raise AttributeError(name)
     if name == "Hits":
         from dram_rules.hits import Hits
 
         return Hits
-    raise AttributeError(name)
+    from dram_rules.rule_parser import rules
+
+    return getattr(rules, name)
 
 
 __all__ = [
