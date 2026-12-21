@@ -152,6 +152,7 @@ Each parameter's hint decides how the matching rule argument is read:
 | `Op` | A comparison: `>=`, `>`, `<=`, `<`, `==`, `!=` | an `Op`; call it as `op(values, threshold)` |
 | `PerSample` | Any rule expression, e.g. `K00370 & K00371` or an alias | numpy array, one value per sample |
 | `GeneSet` | A gene set, e.g. `(K00370, K00371)` | `GeneSet` (below) |
+| `GeneSetGenes` | A gene set whose parts are each tested on one gene | `GeneSetGenes` (below) |
 | `RowFilter` | A row filter expression | Polars expression |
 | `Rows` | Nothing: filled in automatically | `Rows` (below) |
 
@@ -159,11 +160,11 @@ Each parameter's hint decides how the matching rule argument is read:
   `filter_bitscore(kegg_bitScore, min_score=100)`.
 - A `*args` parameter takes any number of extra arguments, e.g.
   `def any_of(*parts: PerSample) -> PerSample`.
-- `PerSample`, `GeneSet`, and `RowFilter` parameters can't have defaults, and
+- `PerSample`, `GeneSet`, `GeneSetGenes`, and `RowFilter` parameters can't have defaults, and
   `**kwargs` isn't supported.
 - At most one parameter may be hinted `Rows`. A function with a `Rows`
   parameter reads annotation rows; one without can't be used after `->`.
-- Gene identifiers inside `PerSample` and `GeneSet` arguments are collected
+- Gene identifiers inside `PerSample`, `GeneSet` and `GeneSetGenes` arguments are collected
   automatically, so the annotations are searched for them. Literal arguments,
   such as column names, are not.
 
@@ -175,6 +176,18 @@ The parts of a gene set, as in [Gene Sets](rule_functions.md#gene-sets):
 | --- | --- |
 | `counts` | `(n_samples, n_parts)` array of hit counts. A part that is an expression, such as `(A & B)`, is 1 or 0. |
 | `present` | `counts > 0`, as True/False. |
+| `labels` | The rule text of each part, for messages. |
+
+### `GeneSetGenes`
+
+Which genes hold each part of a gene set, for a function that asks where the
+genes are, like the built-in
+[`cluster`](rule_functions.md#clusterwidth-genes-n0-modepresence). Each part is
+tested on one gene, as in `{...}`, so a part can't be a function call.
+
+| Member | Meaning |
+| --- | --- |
+| `genes` | Polars DataFrame, one row per gene and part it holds: the sample column, `genome`, `query_id`, and `part`, the part's index in `labels`. Join it to `rows.df` for the genes' other columns. |
 | `labels` | The rule text of each part, for messages. |
 
 ### `Rows`

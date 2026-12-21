@@ -46,6 +46,7 @@ __all__ = [
     "Column",
     "FunctionRegistry",
     "GeneSet",
+    "GeneSetGenes",
     "Op",
     "PerSample",
     "RowFilter",
@@ -165,6 +166,21 @@ class GeneSet:
         return self.counts > 0
 
 
+@dataclass(frozen=True, eq=False)
+class GeneSetGenes:
+    """Which genes hold each part of a gene set, for functions that ask where the
+    genes are. Each part is tested on one gene, as if in ``{...}``.
+
+    Attributes:
+        genes: one row per gene and part it holds: the sample column, `genome`,
+            `query_id`, and `part`, the part's index in `labels`.
+        labels: text of each part, for messages.
+    """
+
+    genes: pl.DataFrame
+    labels: tuple[str, ...]
+
+
 @dataclass(eq=False)
 class Rows:
     """The annotation rows a function summarizes: all rows, or the rows left
@@ -232,6 +248,7 @@ class ArgKind(enum.Enum):
     OP = "comparison operator"
     PER_SAMPLE = "per-sample value"
     GENE_SET = "gene set"
+    GENE_SET_GENES = "gene set, each part tested on one gene"
     ROW_FILTER = "row filter"
 
     @property
@@ -240,7 +257,12 @@ class ArgKind(enum.Enum):
         return self in _EXPRESSION_KINDS
 
 
-_EXPRESSION_KINDS = {ArgKind.PER_SAMPLE, ArgKind.GENE_SET, ArgKind.ROW_FILTER}
+_EXPRESSION_KINDS = {
+    ArgKind.PER_SAMPLE,
+    ArgKind.GENE_SET,
+    ArgKind.GENE_SET_GENES,
+    ArgKind.ROW_FILTER,
+}
 
 _HINT_KINDS = {
     int: ArgKind.INT,
@@ -251,6 +273,7 @@ _HINT_KINDS = {
     Op: ArgKind.OP,
     PerSample: ArgKind.PER_SAMPLE,
     GeneSet: ArgKind.GENE_SET,
+    GeneSetGenes: ArgKind.GENE_SET_GENES,
     RowFilter: ArgKind.ROW_FILTER,
 }
 

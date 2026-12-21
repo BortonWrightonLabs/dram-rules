@@ -30,6 +30,7 @@ from dram_rules.rules_api import (
     ArgKind,
     FunctionRegistry,
     GeneSet,
+    GeneSetGenes,
     Op,
     Param,
     Rows,
@@ -813,9 +814,17 @@ class RuleCompiler:
                 )
             case ArgKind.PER_SAMPLE | ArgKind.GENE_SET:
                 return self.expect(raw, ValueKind.PER_SAMPLE)
+            case ArgKind.GENE_SET_GENES:
+                parts = gene_set_parts(self.expect(raw, ValueKind.PER_SAMPLE))
+                return Steps(tuple(GeneGroup(self.compile_gene(p)) for p in parts))
             case ArgKind.ROW_FILTER:
                 return self.expect(raw, ValueKind.ROW_FILTER)
         raise TypeError(param.kind)
+
+
+def gene_set_parts(expr: Expr) -> tuple[Expr, ...]:
+    """The parts of a gene set: `(a, b)`, `(a | b)`, or a single part."""
+    return expr.parts if isinstance(expr, (Steps, Or)) else (expr,)
 
 
 def gene_ids(expr: Expr) -> set[str]:
@@ -1498,12 +1507,20 @@ class Evaluator:
         raise RuleError(f"{expr} is not a row filter")
 
     def gene_set(self, expr: Expr) -> GeneSet:
-        """The parts of a gene set: `(a, b)`, `(a | b)`, or a single part."""
-        parts = expr.parts if isinstance(expr, (Steps, Or)) else (expr,)
+        """Hit counts of each part of a gene set."""
+        parts = gene_set_parts(expr)
         counts = np.stack(
             [np.asarray(self.evaluate(p), dtype=float) for p in parts], axis=1
         )
         return GeneSet(_read_only(counts), tuple(str(p) for p in parts))
+
+    def gene_set_genes(self, expr: Steps) -> GeneSetGenes:
+        """The genes holding each part, a gene group, of a gene set."""
+        genes = pl.concat(
+            self.group_genes(p).drop("_hits").with_columns(part=pl.lit(i))
+            for i, p in enumerate(expr.parts)
+        )
+        return GeneSetGenes(genes, tuple(str(p.part) for p in expr.parts))
 
     def coverage(self, expr: Expr, mode: str) -> pl.DataFrame:
         """How much of a rule is present per sample (rule_options `coverage`).
@@ -1558,6 +1575,8 @@ class Evaluator:
                 return _read_only(self.evaluate(value))
             case ArgKind.GENE_SET:
                 return self.gene_set(value)
+            case ArgKind.GENE_SET_GENES:
+                return self.gene_set_genes(value)
             case ArgKind.ROW_FILTER:
                 return self.row_filter(value)
             case ArgKind.COLUMN:

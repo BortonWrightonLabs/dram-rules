@@ -11,6 +11,7 @@ own, see [Writing Custom Rule Functions](custom_rule_functions.md).
 | --- | --- | --- |
 | `percent(n, genes)` | per-sample | At least `n`% of a gene set's parts are present. |
 | `at_least(n, genes, mode=PRESENCE)` | per-sample | At least `n` parts present, or at least `n` matching genes. |
+| `cluster(width, genes, n=0, mode=PRESENCE)` | per-sample, reads rows | A gene set's parts sit within `width` genes of each other. |
 | `tax(label, regex=false)` | per-sample, reads rows | A sample's taxonomy contains `label`. |
 | `count_rows(op, n)` | per-sample, reads rows | The number of annotation rows compares to `n`. |
 | `sum_column(col, op, value)` | per-sample, reads rows | A column's total compares to `value`. |
@@ -38,7 +39,7 @@ as `regex=false`, are optional and given by keyword.
 
 ## Gene Sets
 
-`percent` and `at_least` take a **gene set**: a parenthesized list whose parts
+`percent`, `at_least` and `cluster` take a **gene set**: a parenthesized list whose parts
 are separated by commas or by `|`. Each part is counted separately:
 
 ```text
@@ -90,6 +91,36 @@ The first expression is false because only `A` and `C` are present. The second
 is true because their counts sum to three. A part that is an expression, such
 as `(A | B)`, contributes at most one in both modes. `mode` is not case
 sensitive.
+
+### `cluster(width, genes, n=0, mode=PRESENCE)`
+
+True when some `width` genes in a row on one contig hold at least `n` of the
+set's parts. `n=0`, the default, means all of them. Use it where `at_least`
+would accept genes scattered over the genome, such as for an operon:
+
+```text
+cluster(3, (K02588, K02586, K02591))           the three next to each other, in any order
+cluster(5, (K02588, K02586, K02591))           the same, with up to two other genes between
+cluster(10, (K00370, K00371, K00374), n=2)     any two of the three within 10 genes
+cluster(3, (K00370 | K00371), n=3, mode=COUNTS)    three genes in a row, each with either id
+```
+
+| Mode | What is counted among the `width` genes |
+| --- | --- |
+| `PRESENCE` (default) | The parts found. A part counts once, even when several genes have it. |
+| `COUNTS` | The genes with any of the parts. A gene counts once, even when it has several. |
+
+- Each part is tested on one gene, as in a [gene group](rules_parser.md#gene-groups):
+  `(A | B)` is a gene with either id, and `(A & B)` a gene with both. A
+  function call can't be a part.
+- Distance is counted in genes, not base pairs, from the `scaffold` and
+  `gene_number` columns. After `->`, the genes the filters removed still count
+  towards the distance.
+- Contigs are never joined, so a cluster cut by the end of a contig is missed.
+  In a fragmented assembly, false can mean "not seen together" rather than
+  "not together".
+- Summarize evaluates one gene at a time, so there `cluster` holds only for a
+  gene that has `n` parts by itself.
 
 ### `tax(label, regex=false)`
 
@@ -170,8 +201,8 @@ not(filter_contains(kegg_description, "nitrate reductase")) -> filter_compare(he
 ## Missing Columns
 
 A rule that needs a column the annotations don't have (`col` of
-`filter_contains`, `filter_compare` and `sum_column`, or `taxonomy` for `tax`)
-is omitted from the output, and the run warns which rules were omitted for which
+`filter_contains`, `filter_compare` and `sum_column`, `taxonomy` for `tax`, or
+`scaffold` and `gene_number` for `cluster`) is omitted from the output, and the run warns which rules were omitted for which
 columns. Inside `a | b`, only the part that needs the missing column is
 dropped, so a rule can read whichever of several columns exists:
 
