@@ -155,7 +155,8 @@ def serve(out: Path, results: dict[Path, dict], port: int, save: bool) -> None:
 def write_tables(dfs: dict[str, RuleResults], output_dir: Path) -> None:
     """Per Evaluation Level, the vertical table and the wide ones: one row per
     rule, one column per genome or sample, of Presence or Coverage and, with
-    abundances, of abundance in its own table."""
+    abundances, of abundance in its own table. For rules that list their genes,
+    such as `cluster`'s, also a table of one row per rule and gene."""
     for level, results in dfs.items():
         df = pl.concat(results.values(), how="diagonal_relaxed")
         df.select([level, pl.all().exclude(level)]).write_csv(
@@ -169,6 +170,10 @@ def write_tables(dfs: dict[str, RuleResults], output_dir: Path) -> None:
         if results.abundance:
             df.pivot(on=level, index=rule, values=results.abundance).write_csv(
                 output_dir / f"df_{level}_abundance.tsv", separator="\t"
+            )
+        if results.genes is not None:
+            results.genes.write_csv(
+                output_dir / f"df_{level}_genes.tsv", separator="\t"
             )
 
 

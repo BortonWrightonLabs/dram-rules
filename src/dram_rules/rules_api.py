@@ -29,6 +29,7 @@ import functools
 import importlib.util
 import inspect
 import operator
+import types
 import typing
 from collections.abc import Callable, Iterable
 from contextvars import ContextVar
@@ -46,6 +47,8 @@ __all__ = [
     "Column",
     "FunctionRegistry",
     "GeneSet",
+    "GeneSetGenes",
+    "Genes",
     "Op",
     "PerSample",
     "RowFilter",
@@ -100,6 +103,12 @@ class RuleFunctionError(RuleError):
 class PerSample:
     """One value per sample: a numpy array of shape ``(n_samples,)``, holding
     hit counts or True/False. As an argument, a sub-rule evaluated per sample."""
+
+
+class Genes:
+    """The genes that made a rule hold: rows of a `GeneSetGenes`' ``genes``, all
+    its columns kept. The rule holds for the samples that have any, and only
+    these genes count towards its abundance and Gene IDs."""
 
 
 class RowFilter:
@@ -163,6 +172,22 @@ class GeneSet:
     def present(self) -> np.ndarray:
         """``(n_samples, n_parts)`` True where the part is present."""
         return self.counts > 0
+
+
+@dataclass(frozen=True, eq=False)
+class GeneSetGenes:
+    """Which genes hold each part of a gene set, for functions that ask where the
+    genes are. Each part is tested on one gene, as if in ``{...}``.
+
+    Attributes:
+        genes: one row per gene and part it holds: the sample column, `genome`,
+            `query_id`, `part`, the part's index in `labels`, and `hits`, the
+            Gene IDs that made the gene hold it.
+        labels: text of each part, for messages.
+    """
+
+    genes: pl.DataFrame
+    labels: tuple[str, ...]
 
 
 @dataclass(eq=False)
@@ -232,6 +257,7 @@ class ArgKind(enum.Enum):
     OP = "comparison operator"
     PER_SAMPLE = "per-sample value"
     GENE_SET = "gene set"
+    GENE_SET_GENES = "gene set, each part tested on one gene"
     ROW_FILTER = "row filter"
 
     @property
@@ -240,7 +266,12 @@ class ArgKind(enum.Enum):
         return self in _EXPRESSION_KINDS
 
 
-_EXPRESSION_KINDS = {ArgKind.PER_SAMPLE, ArgKind.GENE_SET, ArgKind.ROW_FILTER}
+_EXPRESSION_KINDS = {
+    ArgKind.PER_SAMPLE,
+    ArgKind.GENE_SET,
+    ArgKind.GENE_SET_GENES,
+    ArgKind.ROW_FILTER,
+}
 
 _HINT_KINDS = {
     int: ArgKind.INT,
@@ -251,11 +282,16 @@ _HINT_KINDS = {
     Op: ArgKind.OP,
     PerSample: ArgKind.PER_SAMPLE,
     GeneSet: ArgKind.GENE_SET,
+    GeneSetGenes: ArgKind.GENE_SET_GENES,
     RowFilter: ArgKind.ROW_FILTER,
 }
 
 # The return hint decides where a function can be used in a rule.
-_RETURN_KINDS = {PerSample: ValueKind.PER_SAMPLE, RowFilter: ValueKind.ROW_FILTER}
+_RETURN_KINDS = {
+    PerSample: ValueKind.PER_SAMPLE,
+    Genes: ValueKind.PER_SAMPLE,
+    RowFilter: ValueKind.ROW_FILTER,
+}
 
 # Names that are part of the rule language, not functions.
 RESERVED_NAMES = {"not"}
@@ -279,7 +315,12 @@ class Param:
         return self.default is REQUIRED and not self.variadic
 
     def describe(self) -> str:
-        kind = "one of " + "|".join(self.choices) if self.choices else self.kind.value
+        kind = self.kind.value
+        if self.choices:
+            words = "|".join(self.choices)
+            kind = (
+                f"{kind} or {words}" if self.kind is ArgKind.INT else f"one of {words}"
+            )
         prefix = "*" if self.variadic else ""
         default = "" if self.default is REQUIRED else f" = {self.default}"
         return f"{prefix}{self.name}: {kind}{default}"
@@ -303,6 +344,7 @@ class RuleFunction:
     _varargs: str | None
     # Columns the function reads without a `Column` argument naming them.
     needs_columns: tuple[str, ...] = ()
+    returns_genes: bool = False  # the return hint is `Genes`
 
     def __call__(self, values: dict[str, Any]) -> Any:
         """Call the Python function with argument values by parameter name
@@ -457,7 +499,7 @@ def _build_rule_function(
     returns = _RETURN_KINDS.get(hints.get("return"))
     if returns is None:
         raise RuleFunctionError(
-            f"{where}: return type hint must be PerSample or RowFilter"
+            f"{where}: return type hint must be PerSample, Genes or RowFilter"
         )
     # The `filter_` prefix lets readers of a rule sheet see which calls are row
     # filters, so it must agree with the return hint.
@@ -478,6 +520,7 @@ def _build_rule_function(
         tuple(positional),
         varargs,
         needs_columns,
+        hints["return"] is Genes,
     )
 
 
@@ -485,20 +528,24 @@ def _param(p: inspect.Parameter, hint: Any, where: str) -> Param:
     default = p.default
     variadic = p.kind is inspect.Parameter.VAR_POSITIONAL
     keyword_only = p.kind is inspect.Parameter.KEYWORD_ONLY
+    kind = ArgKind.CHOICE
+    if typing.get_origin(hint) in (typing.Union, types.UnionType):
+        number, *words = typing.get_args(hint)
+        if number is int and len(words) == 1 and typing.get_origin(words[0]) is Literal:
+            kind, hint = ArgKind.INT, words[0]
     if typing.get_origin(hint) is Literal:
         choices = typing.get_args(hint)
         if not all(isinstance(c, str) for c in choices):
             raise RuleFunctionError(
                 f"{where}: Literal choices for '{p.name}' must be strings"
             )
-        return Param(
-            p.name, ArgKind.CHOICE, tuple(choices), default, variadic, keyword_only
-        )
+        return Param(p.name, kind, tuple(choices), default, variadic, keyword_only)
     if hint in _HINT_KINDS:
         kind = _HINT_KINDS[hint]
     else:
         supported = (
-            ", ".join(sorted(h.__name__ for h in _HINT_KINDS)) + ", Literal[...], Rows"
+            ", ".join(sorted(h.__name__ for h in _HINT_KINDS))
+            + ", Literal[...], int | Literal[...], Rows"
         )
         raise RuleFunctionError(
             f"{where}: unsupported type hint for '{p.name}': {hint!r}. Use one of: {supported}"

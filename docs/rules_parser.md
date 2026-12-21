@@ -400,7 +400,7 @@ left.
   name starts with `filter_`, or `&`, `|`, and `not(...)` of row filters, or an
   alias holding one. Filters in a chain are applied one after another.
 - The call after the last `->` must **summarize rows per sample**, such as
-  `count_rows`, `sum_column`, or `tax`. These functions can also be used
+  `count_rows`, `sum_column`, `cluster`, or `tax`. These functions can also be used
   without a pipe, in which case they see all of a sample's rows.
 - A pipe binds more loosely than `&` and `|`. To combine a pipe with other
   terms, put it in parentheses:
@@ -630,7 +630,8 @@ The error names the rule whose `rule_options` could not be read.
 ### Missing Annotation Columns
 
 A rule's columns come from its expression: the `col` arguments of
-`filter_contains`, `filter_compare` and `sum_column`, and `taxonomy` for `tax`.
+`filter_contains`, `filter_compare` and `sum_column`, `taxonomy` for `tax`, and
+`scaffold` and `gene_number` for `cluster`.
 When the annotations lack one:
 
 - inside `a | b`, the part that needs it is dropped, and the rest is evaluated;

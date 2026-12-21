@@ -498,7 +498,7 @@ def test_user_function_cannot_change_shared_values(tmp_path):
             def either(x: PerSample) -> PerSample | RowFilter:
                 return x
             """,
-            "return type hint must be PerSample or RowFilter",
+            "return type hint must be PerSample, Genes or RowFilter",
         ),
         (
             """
