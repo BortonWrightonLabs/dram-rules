@@ -316,3 +316,22 @@ def odd(x: {hint}) -> PerSample:
     )
     with pytest.raises(RuleError, match="unsupported type hint for 'x'"):
         compile_rule("odd(3)", function_files=[functions])
+
+
+def test_summarize_calls_a_genes_function_only_on_the_rows_piped_to_it(tmp_path):
+    functions = tmp_path / "functions.py"
+    functions.write_text(
+        """
+from dram_rules.rules_api import Genes, GeneSetGenes, Rows, rule_function
+
+@rule_function
+def annotated(rows: Rows, genes: GeneSetGenes) -> Genes:
+    assert set(rows.df["rank"]) == {"A"}, "called on rows the filter removed"
+    return genes.genes
+"""
+    )
+    rule = 'filter_contains(rank, "A") -> annotated((A, B))'
+    compiled = compile_rule(rule, function_files=[functions])
+    path = write_annotations(tmp_path, {"g1": ["A . B"], "g2": ["."]})
+    [df] = Hits.load(path, [compiled]).evaluate(compiled, "gene").values()
+    assert df["gene_count"].to_list() == [{"g1": 2, "g2": 0}]

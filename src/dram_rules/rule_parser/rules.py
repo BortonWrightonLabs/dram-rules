@@ -201,6 +201,15 @@ def _gives_genes(expr: Expr) -> bool:
     return False
 
 
+def _parts_giving_genes(expr: Expr) -> Iterator[Expr]:
+    """The parts of `expr` that `_gives_genes`, without those inside another."""
+    if _gives_genes(expr):
+        yield expr
+        return
+    for child in expr.children():
+        yield from _parts_giving_genes(child)
+
+
 def _returns_genes(expr: Expr) -> bool:
     """Whether `expr` calls a function returning `Genes`, itself or by a pipe."""
     return _gives_genes(expr) and not isinstance(expr, GeneGroup)
@@ -2061,12 +2070,17 @@ def _evaluate_genes(
     # The genes of each part that gives them (a gene group, a `cluster`) found
     # once for every genome: once per genome took minutes for a few hundred
     # groups, and a gene on its own has no neighbours. Keyed by genome; None: no genes.
-    present_map = build_present_map(hits, "genome", compiled.needed_features, genomes)
+    parts = {rn: list(_parts_giving_genes(rules[rn])) for rn in evaluated}
+    present_map = {}
+    if any(_returns_genes(part) for found in parts.values() for part in found):
+        present_map = build_present_map(
+            hits, "genome", compiled.needed_features, genomes
+        )
     whole = Evaluator(genomes, present_map, "genome", annotations, hits)
     held_genes = {}
     for rn in evaluated:
-        for part in walk(rules[rn]):
-            if _gives_genes(part) and part not in held_genes:
+        for part in parts[rn]:
+            if part not in held_genes:
                 with _in_rule(rn):
                     found = whole.held_genes(part)
                 held_genes[part] = found.partition_by("genome", as_dict=True)
