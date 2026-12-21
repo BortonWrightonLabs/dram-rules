@@ -11,7 +11,7 @@ own, see [Writing Custom Rule Functions](custom_rule_functions.md).
 | --- | --- | --- |
 | `percent(n, genes)` | per-sample | At least `n`% of a gene set's parts are present. |
 | `at_least(n, genes, mode=PRESENCE)` | per-sample | At least `n` parts present, or at least `n` matching genes. |
-| `cluster(width, genes, n=0, mode=PRESENCE)` | per-sample, reads rows | A gene set's parts sit within `width` genes of each other. |
+| `cluster(width, genes, n=0, mode=PRESENCE)` | per-sample, reads rows | A gene set's parts sit within `width` genes of each other, or on one contig. |
 | `tax(label, regex=false)` | per-sample, reads rows | A sample's taxonomy contains `label`. |
 | `count_rows(op, n)` | per-sample, reads rows | The number of annotation rows compares to `n`. |
 | `sum_column(col, op, value)` | per-sample, reads rows | A column's total compares to `value`. |
@@ -95,17 +95,19 @@ sensitive.
 ### `cluster(width, genes, n=0, mode=PRESENCE)`
 
 True when some `width` genes in a row on one contig hold at least `n` of the
-set's parts. `n=0`, the default, means all of them. Use it where `at_least`
+set's parts. `n=0`, the default, means all of them. A `width` of `contig` looks
+at each contig as a whole, however far apart its genes are. Use it where `at_least`
 would accept genes scattered over the genome, such as for an operon:
 
 ```text
 cluster(3, (K02588, K02586, K02591))           the three next to each other, in any order
 cluster(5, (K02588, K02586, K02591))           the same, with up to two other genes between
+cluster(contig, (K02588, K02586, K02591))      the three anywhere on one contig
 cluster(10, (K00370, K00371, K00374), n=2)     any two of the three within 10 genes
 cluster(3, (K00370 | K00371), n=3, mode=COUNTS)    three genes in a row, each with either Gene ID
 ```
 
-| Mode | What is counted among the `width` genes |
+| Mode | What is counted among those genes |
 | --- | --- |
 | `PRESENCE` (default) | The parts found. A part counts once, even when several genes have it. |
 | `COUNTS` | The genes with any of the parts. A gene counts once, even when it has several. `n` must be given. |
@@ -121,8 +123,9 @@ cluster(3, (K00370 | K00371), n=3, mode=COUNTS)    three genes in a row, each wi
   In a fragmented assembly, false can mean "not seen together" rather than
   "not together".
 - tRNAs have no `gene_number`, so they are never part of a cluster.
-- Once `cluster` holds, the reported Gene IDs and abundance cover every gene in
-  the genome with one of the set's Gene IDs, not only the clustered ones.
+- The reported Gene IDs and abundance cover only the clustered genes: those with
+  a part, in any `width` genes that hold enough of them. Copies elsewhere in the
+  genome don't count.
 - Summarize evaluates one gene at a time, so there `cluster` holds only for a
   gene that has `n` parts by itself.
 

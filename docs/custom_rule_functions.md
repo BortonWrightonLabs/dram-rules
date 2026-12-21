@@ -128,11 +128,17 @@ The return hint decides where the function can be used in a rule:
 | Return hint | Python value to return | Used |
 | --- | --- | --- |
 | `PerSample` | A numpy array with one number or True/False per sample, in the order of `rows.samples` (or of the gene set's rows). A NaN is an error. | Anywhere a gene identifier can be used. |
+| `Genes` | The rows of a [`GeneSetGenes`](#genesetgenes)' `genes` that made the function hold, with all their columns. It holds for the samples that have any. | Anywhere a Gene ID can be used. |
 | `RowFilter` | A Polars expression giving True/False per annotation row, such as `pl.col(col) > 1`. A null result, as on an empty cell, counts as False. | Only before `->`. |
+
+Return `Genes` when only some of the genes in the arguments are why the function
+holds, as `cluster` does. A rule's abundance and `gene_ids_present` then count
+only those genes. For a `PerSample` function they count every gene matching the
+Gene IDs in its arguments, and after `->` none.
 
 Functions returning `RowFilter` must be named `filter_...`, and only those may
 be. This lets readers of a rule sheet see which calls select rows. A
-`PerSample` function with a `Rows` parameter (below) can also be used after
+`PerSample` or `Genes` function with a `Rows` parameter (below) can also be used after
 `->`, like `count_rows`.
 
 `not(...)`, `&`, and `|` are part of the rule language and work on both kinds,
@@ -148,6 +154,7 @@ Each parameter's hint decides how the matching rule argument is read:
 | `bool` | `true` or `false` (also `yes`/`no`) | `bool` |
 | `str` | Text: `"quoted text"` or a single bare word | `str` |
 | `Literal["A", "B"]` | One of these words, in any case, e.g. `mode=b` | the matching string, e.g. `"B"` |
+| `int \| Literal["all"]` | A number or that word | `int` or the word |
 | `Column` | An annotation column name | `str`; the run stops if the annotations don't have it |
 | `Op` | A comparison: `>=`, `>`, `<=`, `<`, `==`, `!=` | an `Op`; call it as `op(values, threshold)` |
 | `PerSample` | Any rule expression, e.g. `K00370 & K00371` or an alias | numpy array, one value per sample |
@@ -187,7 +194,7 @@ tested on one gene, as in `{...}`; a row filter needs its own braces.
 
 | Member | Meaning |
 | --- | --- |
-| `genes` | Polars DataFrame, one row per gene and part it holds: the sample column, `genome`, `query_id`, and `part`, the part's index in `labels`. Join it to `rows.df` for the genes' other columns. |
+| `genes` | Polars DataFrame, one row per gene and part it holds: the sample column, `genome`, `query_id`, `part` (the part's index in `labels`), and `hits` (the Gene IDs that made the gene hold it). Join it to `rows.df` for the genes' other columns. |
 | `labels` | The rule text of each part, for messages. |
 
 ### `Rows`

@@ -14,6 +14,7 @@ import polars as pl
 
 from dram_rules.rules_api import (
     Column,
+    Genes,
     GeneSet,
     GeneSetGenes,
     Op,
@@ -76,33 +77,51 @@ def sum_column(rows: Rows, col: Column, op: Op, value: float) -> PerSample:
 @rule_function(needs_columns=("scaffold", "gene_number"))
 def cluster(
     rows: Rows,
-    width: int,
+    width: int | Literal["contig"],
     genes: GeneSetGenes,
     n: int = 0,
     mode: Literal["PRESENCE", "COUNTS"] = "PRESENCE",
-) -> PerSample:
-    """Some `width` genes in a row on one contig hold at least `n` of the set's
-    parts (0: all of them). COUNTS: at least `n` of those genes hold any part."""
+) -> Genes:
+    """Some `width` genes in a row on one contig, or a whole contig, hold at
+    least `n` of the set's parts (0: all of them). COUNTS: at least `n` of those
+    genes hold any part."""
     if mode == "COUNTS" and n == 0:
         raise RuleError("cluster(): mode=COUNTS needs n, the number of genes")
     n = n or len(genes.labels)
-    if width < 1:
+    if width != "contig" and width < 1:
         raise RuleError(f"cluster(): width must be at least 1 gene, got {width}")
-    if n > (most := len(genes.labels) if mode == "PRESENCE" else width) or n < 0:
+    most = len(genes.labels) if mode == "PRESENCE" else width
+    if n < 0 or (most != "contig" and n > most):
         raise RuleError(f"cluster(): n={n} can never hold; it must be 0 to {most}")
     contig = list(dict.fromkeys([rows.sample_col, "genome", "scaffold"]))
     gene = list(dict.fromkeys([rows.sample_col, "genome", "query_id"]))
     position = pl.col("gene_number").cast(pl.Int64)
-    counted = pl.col("part" if mode == "PRESENCE" else "gene_number")
-    found = (
+    found = pl.col("part" if mode == "PRESENCE" else "gene_number").n_unique()
+    placed = (
         rows.df.lazy()
         .select(*gene, "scaffold", position)
-        .join(genes.genes.lazy(), on=gene)
         .drop_nulls()
-        .sort(*contig, "gene_number")
+        .join(genes.genes.lazy(), on=gene)
+        .sort("gene_number")
+    )
+    if width == "contig":
+        return placed.filter(found.over(contig) >= n).collect()
+    windows = (
+        placed.sort(*contig, "gene_number")
         .rolling("gene_number", period=f"{width}i", group_by=contig)
-        .agg(n=counted.n_unique())
-        .filter(pl.col("n") >= n)
+        .agg(found=found)
+        .filter(pl.col("found") >= n)
+        .sort("gene_number")
+    )
+    return (
+        placed.join_asof(
+            windows,
+            on="gene_number",
+            by=contig,
+            strategy="forward",
+            tolerance=width - 1,
+            check_sortedness=False,
+        )
+        .drop_nulls("found")
         .collect()
     )
-    return pl.Series(rows.samples).is_in(found[rows.sample_col].implode()).to_numpy()

@@ -72,6 +72,12 @@ def evaluate(tmp_path, rule, contigs, level="genome", drop=(), **kwargs):
         ('filter_contains(rank, "A") -> cluster(2, (A, B))', ["A . B"], False),
         ('filter_contains(rank, "D") -> cluster(3, (A, B))', ["A . B"], False),
         ("not(cluster(2, (A, B)))", ["A . B"], True),
+        ("cluster(contig, (A, B))", ["A . . . B"], True),
+        ("cluster(CONTIG, (A, B))", ["A . . . B"], True),
+        ("cluster(contig, (A, B))", ["A", "B"], False),
+        ("cluster(contig, (A, B, C), n=2)", ["A . C", "B"], True),
+        ("cluster(contig, A, n=3, mode=COUNTS)", ["A . A . . A"], True),
+        ("cluster(contig, A, n=3, mode=COUNTS)", ["A . A", "A"], False),
     ],
 )
 def test_cluster_holds_when_its_parts_are_within_width_genes(
@@ -110,8 +116,86 @@ def test_cluster_is_left_out_without_gene_positions(tmp_path, caplog):
         ("cluster(0, (A, B))", "width"),
         ("cluster(3, (A, B), n=3)", "n=3"),
         ("cluster(3, (A, B), mode=COUNTS)", "COUNTS needs n"),
+        ("cluster(contig, (A, B), n=3)", "n=3"),
+        ("cluster(contigs, (A, B))", "integer or contig"),
     ],
 )
 def test_cluster_mistakes_are_errors(tmp_path, rule, message):
     with pytest.raises(RuleError, match=message):
         evaluate(tmp_path, rule, ["A B"])
+
+
+@pytest.mark.parametrize(
+    "rule, contigs, abundance, gene_ids",
+    [
+        ("cluster(2, (A, B))", ["A B", "A"], 11, "A, B"),
+        ("cluster(2, (A, B, C), n=2)", ["A B", "C"], 11, "A, B"),
+        ("cluster(3, (A, B))", ["A C B . A"], 10101, "A, B"),
+        ("cluster(2, (A, B))", ["A B A . A"], 111, "A, B"),
+        ("cluster(2, A, n=2, mode=COUNTS)", ["A . A A"], 1100, "A"),
+        ("cluster(2, ((A | B), C))", ["A/B C"], 12, "A, B, C"),
+        ("cluster(contig, (A, B))", ["A . B", "A"], 101, "A, B"),
+        ('filter_contains(rank, "A") -> cluster(2, (A, B))', ["A B", "A"], 11, "A, B"),
+        ("at_least(1, (cluster(2, (A, B)), D))", ["A B", "A"], 11, "A, B"),
+        ("cluster(2, (A, B)) | C", ["A . B C"], 1000, "C"),
+        ("not(cluster(2, (A, B)))", ["A . B"], 0, ""),
+        ("cluster(2, (A, B)) & A", ["A B", "A"], 111, "A, B"),
+    ],
+)
+def test_only_the_clustered_genes_count(tmp_path, rule, contigs, abundance, gene_ids):
+    names = [
+        f"g1_{c}_{i}"
+        for c, contig in enumerate(contigs)
+        for i, _ in enumerate(contig.split(), 1)
+    ]
+    mapping = tmp_path / "mapping.tsv"
+    lines = [f"{name}\t{10**i}" for i, name in enumerate(names)]
+    mapping.write_text("\n".join(["Geneid\ts1", *lines]) + "\n")
+    for level, column in [
+        ("genome", "mean_sample_abundance"),
+        ("sample", "sample_abundance"),
+    ]:
+        df = evaluate(tmp_path, rule, contigs, level, mapping=mapping)
+        row = df.row(0, named=True)
+        assert (row[column], row["gene_ids_present"]) == (abundance, gene_ids)
+
+
+FIRST_GENE = """
+from dram_rules.rules_api import Genes, GeneSetGenes, rule_function
+
+@rule_function
+def first_gene(genes: GeneSetGenes) -> Genes:
+    return {result}
+"""
+
+
+def evaluate_first_gene(tmp_path, result):
+    functions = tmp_path / "functions.py"
+    functions.write_text(FIRST_GENE.format(result=result))
+    compiled = CompiledRules.from_rules(
+        rules=pl.DataFrame(
+            {"name": ["r"], "rule": ["first_gene((A, B))"], "group": ["g"]}
+        ).lazy(),
+        function_files=[functions],
+    )
+    path = write_annotations(tmp_path, {"g1": ["A B"], "g2": ["."]})
+    return pl.concat(Hits.load(path, [compiled]).evaluate(compiled, "genome").values())
+
+
+def test_a_custom_function_can_return_the_genes_that_made_it_hold(tmp_path):
+    df = evaluate_first_gene(tmp_path, "genes.genes.sort('query_id').head(1)")
+    assert df["present"].to_list() == [True, False]
+    assert df["gene_ids_present"].to_list() == ["A", ""]
+
+
+@pytest.mark.parametrize(
+    "result, message",
+    [
+        ("genes.genes['query_id']", "expected the rows of a GeneSetGenes"),
+        ("genes.genes.drop('hits')", "without the column hits"),
+        ("genes.genes.with_columns(genome=genes.genes['query_id'])", "g1_0_1"),
+    ],
+)
+def test_a_custom_function_returning_other_genes_is_an_error(tmp_path, result, message):
+    with pytest.raises(RuleError, match=message):
+        evaluate_first_gene(tmp_path, result)
