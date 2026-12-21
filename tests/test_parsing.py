@@ -7,14 +7,13 @@ import pytest
 from dram_rules.cli import COMMON_RULES, ECOSYSTEMS, TRAITS_SHEET, VISUALIZE_ONLY_ECOS
 from dram_rules.make_summarize import SUMMARIZE_SHEETS_DIR, TOPICS, load_rule_sheet
 from dram_rules.rule_parser.rules import (
-    ID_PARSERS,
     CompiledRules,
     Name,
     RuleError,
     load_rules,
-    parse_ids,
     prepare_present_map_df,
 )
+from dram_rules.rules_api import ID_PARSERS, parse_ids
 
 DATA_DIR = Path(__file__).parent / "data"
 

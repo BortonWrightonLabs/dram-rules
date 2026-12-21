@@ -26,6 +26,7 @@ from dram_rules.definitions import (
 )
 from dram_rules.processing.process_annotations import scan_tsv
 from dram_rules.rules_api import (
+    NON_ID_ANNOTATION_COLUMNS,
     ArgKind,
     FunctionRegistry,
     GeneSet,
@@ -36,16 +37,15 @@ from dram_rules.rules_api import (
     RuleFunction,
     ValueKind,
     default_functions,
+    id_columns,
+    match_key,
+    parse_ids,
+    split_on,
 )
 
 logger = logging.getLogger(__name__)
 
 COVERAGE_MODES = ("steps", "subunits")
-
-# An EC number, partial ("3.2.1.-") or preliminary ("4.2.2.n1") included.
-EC_DIGITS = r"\d+\.[\d\-]+\.[\d\-]+\.n?[\d\-]+"
-EC_NUMBER = rf"EC:{EC_DIGITS}"
-PFAM = r"PF\d{5}"
 
 # Extra identifiers built by joining ids from several columns with ";".
 # Every id from the first column is paired with every id from the next,
@@ -57,20 +57,6 @@ COMPUTED_COLUMNS: dict[str, tuple[str, ...]] = {
 # Between the columns a Gene ID is scoped to, as in `fegenie_id+iron_id@MtrA`
 # (rules.lark `columns`).
 SCOPE_SEPARATOR = "+"
-
-# Annotation columns that never hold rule identifiers, so they are not searched,
-# and a `column@id` naming one is an error.
-NON_ID_ANNOTATION_COLUMNS = {
-    "query_id",
-    "genome",
-    "scaffold",
-    "gene_number",
-    "start_position",
-    "stop_position",
-    "strandedness",
-    "rank",
-    "heme_regulatory_motif_count",
-}
 
 _TRUE_WORDS = {"true", "yes", "t", "1"}
 _FALSE_WORDS = {"false", "no", "f", "0"}
@@ -90,151 +76,6 @@ _REMOVED_FUNCTIONS = {
 
 EvaluationLevel = Literal["gene", "genome", "sample"]
 EVALUATION_LEVELS = ("gene", "genome", "sample")
-
-
-# ---------------------------------------------------------------------------
-# Parsing annotation columns into identifiers
-#
-# A parser takes a column name and returns an expression giving the list of
-# identifiers in each cell. Parsers only *find* the ids; case and "EC:" prefixes
-# are normalized once, later, by `_match_key`, so "3.2.1.4", "EC:3.2.1.4" and
-# "ec:3.2.1.4" all match each other.
-# ---------------------------------------------------------------------------
-
-
-def _text(col: str) -> pl.Expr:
-    return pl.col(col).cast(pl.String)
-
-
-def split_on(sep: str):
-    """Parser for cells holding ids separated by `sep`, with or without spaces
-    around them: "K00001,K00002", or "fluoroquinolone antibiotic; tetracycline
-    antibiotic" as RGI writes it."""
-    return lambda col: (
-        _text(col).str.split(sep).list.eval(pl.element().str.strip_chars())
-    )
-
-
-def find_all(pattern: str):
-    """Parser whose ids are every match of the regex `pattern` in the cell.
-    Note: Polars returns the *whole* match and ignores capture groups."""
-    return lambda col: _text(col).str.extract_all(pattern)
-
-
-def aro_numbers(col: str) -> pl.Expr:
-    """CARD ARO numbers inside hit descriptions,
-    "gb|AAF86697.1|ARO:3001817|ACC-3 [Hafnia alvei]" -> ["3001817"]."""
-    return _text(col).str.extract_all(r"ARO:\d+").list.eval(pl.element().str.slice(4))
-
-
-def whole_cell(col: str) -> pl.Expr:
-    """Parser for cells that are a single id."""
-    return pl.concat_list(_text(col))
-
-
-def without_version(col: str) -> pl.Expr:
-    """Parser for a single accession, dropping its version: PF00001.23 -> PF00001."""
-    return pl.concat_list(_text(col).str.replace(r"\.\d+$", ""))
-
-
-def first_word_of_each(sep: str):
-    """Parser for "<id> <description>" entries separated by `sep`,
-    e.g. "M1 some desc, M2 other" -> ["M1", "M2"]."""
-    return lambda col: (
-        _text(col)
-        .str.split(sep)
-        .list.eval(pl.element().str.strip_chars().str.split(" ").list.first())
-    )
-
-
-def dbcan_ecs(col: str) -> pl.Expr:
-    """dbCAN sub EC numbers with hit counts, "3.2.1.4:4;3.2.1.-:1" -> ["3.2.1.4", "3.2.1.-"].
-    A lone "-" means no EC."""
-    return _text(col).replace("-", None).str.replace_all(r":\d+", "").str.split(";")
-
-
-def cazy_families(col: str) -> pl.Expr:
-    """dbCAN hits, each subfamily or model variant also giving its CAZy family,
-    so family rules count it: "GH13_26;GT2_Glycos_transf_2" ->
-    ["GH13_26", "GT2_Glycos_transf_2", "GH13", "GT2"]."""
-    ids = split_on(";")(col)
-    families = ids.list.eval(pl.element().str.extract(r"^([A-Za-z]+\d+)_", 1))
-    return pl.concat_list(ids, families.list.drop_nulls()).list.unique(
-        maintain_order=True
-    )
-
-
-def tcdb_ids(col: str) -> pl.Expr:
-    """TCDB hits "<TC number>-<accession>", each also giving its TC number and the
-    TC number's subfamily and family: "2.A.7.1.6-O31792" ->
-    ["2.A.7.1.6-O31792", "2.A.7.1.6", "2.A.7.1", "2.A.7"]."""
-    hit = _text(col).str.strip_chars()
-    levels = hit.str.extract(r"^(\d+\.[A-Z]\.\d+(?:\.\d+)*)", 1).str.split(".")
-    # Down to the family (class.subclass.family); "2.A" and "2" are too broad.
-    tc_numbers = [levels.list.head(n).list.join(".") for n in (5, 4, 3)]
-    return (
-        pl.concat_list(hit, *tc_numbers)
-        .list.drop_nulls()
-        .list.unique(maintain_order=True)
-    )
-
-
-def cazy_ecs(col: str) -> pl.Expr:
-    """EC numbers inside CAZy hit descriptions, written "(EC 3.2.1.4)" or "EC:3.2.1.4"."""
-    return _text(col).str.replace_all(r"EC\s+", "EC:").str.extract_all(r"EC:[\d.\-]+")
-
-
-# Known annotation columns and how to read them. Any other column is still
-# searched: see `parse_ids` for the fallbacks.
-ID_PARSERS = {
-    "camper_id": whole_cell,
-    "fegenie_id": whole_cell,
-    "sulfur_id": whole_cell,
-    "kegg_genes_id": whole_cell,
-    "kofam_genes_id": whole_cell,
-    "ko_id": split_on(","),
-    "kegg_id": split_on("/"),
-    "kofam_id": split_on("/"),
-    "peptidase_family": split_on(";"),
-    "merops_family": split_on(";"),
-    "dbcan_id": cazy_families,
-    "dbcan_sub_id": split_on(";"),
-    "dbcan_sub_substrate": split_on(";"),
-    "cazy_subfam_ec": find_all(EC_DIGITS),
-    "pfam_hits": find_all(PFAM),
-    "pfam_id": find_all(PFAM),
-    "cazy_hits": cazy_ecs,
-    "dbcan_sub_ec": dbcan_ecs,
-    "tcdb_id": tcdb_ids,
-    "methyl_id": first_word_of_each(","),
-    # CARD's MMseqs2 hits name the ARO number only inside the description.
-    "card_description": aro_numbers,
-    # RGI joins several values with "; ".
-    "rgi_amr_gene_family": split_on(";"),
-    "rgi_drug_class": split_on(";"),
-    "rgi_resistance_mechanism": split_on(";"),
-}
-
-# Fallbacks for columns not listed above, by name suffix, then for anything else.
-SUFFIX_PARSERS = {"_acc": without_version, "_EC": find_all(EC_NUMBER)}
-DEFAULT_PARSER = whole_cell
-
-
-def parse_ids(col: str) -> pl.Expr:
-    """Expression turning annotation column `col` into a list of identifiers."""
-    if col in ID_PARSERS:
-        return ID_PARSERS[col](col)
-    for suffix, parser in SUFFIX_PARSERS.items():
-        if col.endswith(suffix):
-            return parser(col)
-    return DEFAULT_PARSER(col)
-
-
-def _match_key(hit: pl.Expr) -> pl.Expr:
-    """Key for matching annotation ids to rule ids: uppercase, then drop "EC:"
-    at the start or after a ";". ${1} keeps the separator, so GH107;EC:3.2.1.212
-    becomes GH107;3.2.1.212 rather than GH1073.2.1.212."""
-    return hit.str.to_uppercase().str.replace_all(r"(^|;)EC:", "${1}")
 
 
 # ---------------------------------------------------------------------------
@@ -1362,11 +1203,8 @@ def prepare_present_map_df(
     hit_cols = [col for col in besthit_cols if col in columns]
     hit_cols += [
         col
-        for col in columns
-        if col
-        and col not in hit_cols
-        and col not in keep_cols
-        and col not in NON_ID_ANNOTATION_COLUMNS
+        for col in id_columns(columns)
+        if col not in hit_cols and col not in keep_cols
     ]
 
     lf = df.lazy()
@@ -1417,14 +1255,14 @@ def prepare_present_map_df(
             "_scope": pl.List(pl.String),
             "_match_id": pl.String,
         },
-    ).with_columns(_match_id=_match_key(pl.col("_match_id")))
+    ).with_columns(_match_id=match_key(pl.col("_match_id")))
     # One row per column a scoped identifier is looked up in (`a+b@id`).
     needed = needed.explode("_scope")
 
     return (
         pl.concat(branches, how="vertical_relaxed")
         .drop_nulls()
-        .with_columns(_match_id=_match_key(pl.col(hit_col)))
+        .with_columns(_match_id=match_key(pl.col(hit_col)))
         .drop(hit_col)
         # Keep only identifiers the rules ask for, from the column a `column@id`
         # names. The join restores `hit` using the rule's spelling, including any

@@ -253,6 +253,50 @@ To check the whole path from rule text to result, run `dram-rules` on a small
 annotations file with samples that should and shouldn't pass, as described in
 [Testing Rule Syntax and Results](rules_parser.md#testing-rule-syntax-and-results).
 
+## Reading Gene IDs Outside a Rule
+
+A script that needs each gene's Gene IDs before the rules run, such as a DRAM
+Hook, can read them as dram-rules does instead of parsing the annotation
+columns itself. `dram_rules.rules_api` has three functions for this:
+
+| Function | Gives |
+| --- | --- |
+| `id_columns(columns)` | The names among `columns` that dram-rules searches for Gene IDs: all but those known never to hold any, such as `scaffold`, and Sample Columns. It can't tell which column names the genome, so drop that one yourself. |
+| `parse_ids(col)` | A Polars expression turning column `col` into a list of Gene IDs, e.g. `kegg_id` `K00001/K00002` into `["K00001", "K00002"]`, and `dbcan_id` `GH31_1` into `["GH31_1", "GH31"]`. An empty cell gives an empty list. |
+| `match_key(ids)` | A Polars expression giving each id's key. Two ids match when their keys are equal: letter case and the `EC:` prefix don't matter. |
+
+Compare ids by `match_key` on both sides, never directly: annotations can write
+`EC:1.3.1.57` where your list has `1.3.1.57`.
+
+```python
+import polars as pl
+
+from dram_rules.rules_api import id_columns, match_key, parse_ids
+
+annotations = pl.DataFrame(
+    {
+        "query_id": ["gene1", "gene2"],
+        "kegg_EC": ["EC:1.3.1.57", None],
+        "dbcan_id": [None, "GH31_1"],
+    }
+)
+wanted = pl.DataFrame({"id": ["1.3.1.57", "GH31"]})
+
+gene_ids = annotations.select(
+    "query_id",
+    pl.concat_list(parse_ids(col) for col in id_columns(annotations.columns)).alias(
+        "id"
+    ),
+).explode("id")
+matches = gene_ids.join(wanted, on=match_key(pl.col("id")), how="semi")
+# gene1 EC:1.3.1.57, and gene2 GH31
+```
+
+A column dram-rules doesn't know is read as one Gene ID per cell. That includes
+DRAM's `<database>_ids` columns, which list every hit and not only the best: to
+use those, split them yourself, or with `--split_column` when running
+`dram-rules`.
+
 ## Security
 
 A functions file is ordinary Python and runs with your permissions when it

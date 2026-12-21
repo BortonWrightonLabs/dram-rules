@@ -18,13 +18,13 @@ from dram_rules.processing.process_annotations import (
     scan_tsv,
 )
 from dram_rules.rule_parser.rules import (
-    ID_PARSERS,
     CompiledRules,
     EvaluationLevel,
     RuleResults,
     evaluate,
     prepare_present_map_df,
 )
+from dram_rules.rules_api import ID_PARSERS
 
 logger = logging.getLogger(__name__)
 
