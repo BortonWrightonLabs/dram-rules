@@ -5,6 +5,27 @@ These functions are available in every rule sheet. The rule language itself
 [Rule Expressions and Rule Sheets](rules_parser.md). To add functions of your
 own, see [Writing Custom Rule Functions](custom_rule_functions.md).
 
+## Calling built-ins from Python
+
+Import any built-in by its Rule Sheet name from `dram_rules.rules_api`.
+For example, `at_least(2, (A, B))` takes a `GeneSet` with one row per genome
+and one column per part. The result is a NumPy array in the same genome order.
+
+```python
+import numpy as np
+from dram_rules.rules_api import GeneSet, at_least
+
+genes = GeneSet(np.array([[1, 1], [1, 0]]), ("A", "B"))
+assert at_least(2, genes).tolist() == [True, False]
+```
+
+In a sheet, the evaluator supplies the annotations and resolves arguments.
+In Python, pass `Rows` first to functions that read rows, use `Op(">=")` for
+an operator and pass column names as strings. Row filters return Polars
+expressions. `cluster` takes `Rows` and a width followed by `GeneSetGenes`
+and returns a Polars frame of matching genes. See the
+[argument and result types](custom_rule_functions.md).
+
 ## Overview
 
 | Function | Kind | Purpose |
