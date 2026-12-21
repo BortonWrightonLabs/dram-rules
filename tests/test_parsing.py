@@ -7,14 +7,13 @@ import pytest
 from dram_rules.cli import COMMON_RULES, ECOSYSTEMS, TRAITS_SHEET, VISUALIZE_ONLY_ECOS
 from dram_rules.make_summarize import SUMMARIZE_SHEETS_DIR, TOPICS, load_rule_sheet
 from dram_rules.rule_parser.rules import (
-    ID_PARSERS,
     CompiledRules,
     Name,
     RuleError,
     load_rules,
-    parse_ids,
     prepare_present_map_df,
 )
+from dram_rules.rules_api import ID_PARSERS, parse_ids
 
 DATA_DIR = Path(__file__).parent / "data"
 
@@ -97,6 +96,9 @@ def test_dbcan_sub_ec_parsing():
             ["PF00069", "PF07714"],
         ),
         ("pfam_id", "PF00001.23", ["PF00001"]),
+        ("kegg_id", "K00001/K00002", ["K00001", "K00002"]),
+        # A trailing separator doesn't give an empty id.
+        ("ko_id", "K00001,", ["K00001"]),
         # CAZy ECs written either "(EC x)" or "EC:x".
         (
             "cazy_hits",

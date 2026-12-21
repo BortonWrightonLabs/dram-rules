@@ -101,7 +101,7 @@ dram-rules --annotations <path/to/annotations.tsv> --output_dir <path/to/output/
 - `--viz_custom`, `--traits_custom` and `--sum_custom` each add your own sheets, comma separated, to their refinement. They add to the built-in sheets rather than replace them. Pass `--ecos none` or `--topics none` to run only your own sheets. With `--sum`, each `--viz_custom` sheet also gets a derived summary.
 - `--descriptions` adds your own [Description Tables](#derived-summarize-sheets), comma separated.
 - `--custom_label_column`/`-lc`, `--custom_alias_column`/`-acc` and `--custom_group_column`/`-gc` name the label, alias and Group columns of every custom sheet, when those columns aren't named as the [Rules File](#rules-file) section describes. Built-in sheets always use the usual names.
-- `--common_rules_tsv`/`-c` replaces the Common Alias Sheet (aliases every sheet can use), and `--functions` loads [your own rule functions](docs/custom_rule_functions.md).
+- `--common_rules_tsv`/`-c` replaces the Common Alias Sheet (aliases every sheet can use), and `--functions` loads [your own rule functions and ID parsers](docs/custom_rule_functions.md).
 
 For example, to visualize the gut sheet and your own, and summarize two topics, the gut ecosystem and your own Summarize Sheets:
 

@@ -79,6 +79,37 @@ nextflow run BortonWrightonLabs/DRAM -r dev ... \
 DRAM stages the files into the Refine task, so they work with Docker and
 Apptainer, and changing one reruns Refine with `-resume`.
 
+### Helper Functions
+
+Only functions decorated with `@rule_function` can be used in rules. Anything
+else in the file is ordinary Python, so share code between your functions with
+plain helper functions, constants and imports. A helper needs no type hints:
+
+```python
+import numpy as np
+
+from dram_rules.rules_api import GeneSet, PerSample, rule_function
+
+
+def _fraction_present(genes):
+    return genes.present.mean(axis=1)
+
+
+@rule_function
+def majority(genes: GeneSet) -> PerSample:
+    return _fraction_present(genes) > 0.5
+
+
+@rule_function
+def all_or_nothing(genes: GeneSet) -> PerSample:
+    return np.isin(_fraction_present(genes), [0, 1])
+```
+
+Keep helpers in the same file as the functions using them. A functions file
+can import installed packages, but not another file beside it (`import
+my_helpers` fails), and two files given with `--functions` don't see each
+other's helpers.
+
 ## How a Function Is Defined
 
 Decorate a function with `@rule_function`. Its Python name becomes the name
@@ -192,7 +223,8 @@ When the functions file loads:
 - the `filter_` prefix matches the `RowFilter` return hint;
 - no name clashes with a built-in function or another loaded function, and no
   function is named `not`;
-- the file defines at least one `@rule_function`.
+- the file defines at least one `@rule_function` or `@id_parser`;
+- its ID parsers are valid (see [Registering a Parser](#registering-a-parser)).
 
 Errors point to the file and line of the function:
 
@@ -252,6 +284,146 @@ def test_mean_column():
 To check the whole path from rule text to result, run `dram-rules` on a small
 annotations file with samples that should and shouldn't pass, as described in
 [Testing Rule Syntax and Results](rules_parser.md#testing-rule-syntax-and-results).
+
+## Reading Gene IDs Outside a Rule
+
+A script that needs each gene's Gene IDs before the rules run, such as a DRAM
+Hook, can read them as dram-rules does instead of parsing the annotation
+columns itself. `dram_rules.rules_api` has three functions for this:
+
+| Function | Gives |
+| --- | --- |
+| `id_columns(columns)` | The names among `columns` that dram-rules searches for Gene IDs: all but those known never to hold any, such as `scaffold`, and Sample Columns. The genome column is left out only when it is named `genome`, so drop `input_fasta` or the like yourself. |
+| `parse_ids(col)` | A Polars expression turning column `col` into a list of Gene IDs, e.g. `kegg_id` `K00001/K00002` into `["K00001", "K00002"]`, and `dbcan_id` `GH31_1` into `["GH31_1", "GH31"]`. An empty cell gives an empty list. |
+| `match_key(ids)` | A Polars expression giving each id's key. Two ids match when their keys are equal: letter case and the `EC:` prefix don't matter. It takes ids, not lists: explode `parse_ids`' lists first, as below, or use `parse_ids(col).list.eval(match_key(pl.element()))`. |
+
+Compare ids by `match_key` on both sides, never directly: annotations can write
+`EC:1.3.1.57` where your list has `1.3.1.57`.
+
+```python
+import polars as pl
+
+from dram_rules.rules_api import id_columns, match_key, parse_ids
+
+annotations = pl.DataFrame(
+    {
+        "query_id": ["gene1", "gene2"],
+        "kegg_EC": ["EC:1.3.1.57", None],
+        "dbcan_id": [None, "GH31_1"],
+    }
+)
+wanted = pl.DataFrame({"id": ["1.3.1.57", "GH31"]})
+
+gene_ids = annotations.select(
+    "query_id",
+    pl.concat_list(parse_ids(col) for col in id_columns(annotations.columns)).alias(
+        "id"
+    ),
+).explode("id")
+matches = gene_ids.join(wanted, on=match_key(pl.col("id")), how="semi")
+# gene1 EC:1.3.1.57, and gene2 GH31
+```
+
+A column dram-rules doesn't know is read as one Gene ID per cell. That includes
+DRAM's `<database>_ids` columns, which list every hit and not only the best: to
+use those, give `parse_ids` a parser, or `--split_column` when running
+`dram-rules`.
+
+### Writing a Parser
+
+`parse_ids(col, parser)` reads a column with your own parser. A parser is a
+function that takes a column name and returns a Polars expression giving a list
+of ids for each cell. Two functions in `dram_rules.rules_api` build the common
+ones:
+
+| Function | For cells like | Ids |
+| --- | --- | --- |
+| `split_on(";")` | `VOG00001; VOG00002` | `VOG00001`, `VOG00002`: the parts between separators, without the spaces around them |
+| `find_all(r"MY\d+")` | `kinase [MY12.3]` | `MY12`: every match of the regular expression. Capture groups are ignored |
+
+For anything else, write the function yourself:
+
+```python
+import polars as pl
+
+from dram_rules.rules_api import find_all, parse_ids, split_on
+
+
+def accession_and_family(col):
+    """ "FAM7.2|a protein" -> ["FAM7.2", "FAM7"]"""
+    accession = pl.col(col).cast(pl.String).str.split("|").list.first()
+    return pl.concat_list(accession, accession.str.replace(r"\.\d+$", ""))
+
+
+annotations = pl.DataFrame(
+    {
+        "vogdb_ids": ["VOG00001; VOG00002", None],
+        "mydb_hits": ["kinase [MY12.3]", ""],
+        "famdb_id": ["FAM7.2|a protein", None],
+    }
+)
+gene_ids = annotations.select(
+    parse_ids("vogdb_ids", split_on(";")),
+    parse_ids("mydb_hits", find_all(r"MY\d+")),
+    parse_ids("famdb_id", accession_and_family),
+)
+```
+
+- Always call your parser through `parse_ids`: it drops empty ids and turns an
+  empty cell into an empty list, so your parser needn't.
+- Start your own parser with `pl.col(col).cast(pl.String)`, as above: a column
+  whose ids are all numbers loads as numbers, and `.str` fails on it.
+- Leave letter case and `EC:` alone: `match_key` handles both.
+- To let a rule naming a family match its members, give the family's id as well
+  as the member's, as above.
+
+This changes only what your script reads. To change what `dram-rules` reads,
+register the parser.
+
+### Registering a Parser
+
+To have your rules find the ids in a column dram-rules doesn't know, such as a
+custom database's, put its parser in a `--functions` file and decorate it with
+`@id_parser` and the column's name:
+
+```python
+import polars as pl
+
+from dram_rules.rules_api import id_parser
+
+
+@id_parser("famdb_id")
+def accession_and_family(col):
+    """ "FAM7.2|a protein" -> ["FAM7.2", "FAM7"]"""
+    accession = pl.col(col).cast(pl.String).str.split("|").list.first()
+    return pl.concat_list(accession, accession.str.replace(r"\.\d+$", ""))
+```
+
+Rules can now name `FAM7`, or `famdb_id@FAM7` to look in that column only. The
+file can hold rule functions too, or only parsers. For one parser on several
+columns, stack an `@id_parser` for each.
+
+If the ids are only joined by a separator, `--split_column famdb_id=';'` does it
+without a file. A column can have one or the other, not both.
+
+A parser applies to every sheet in that run and nowhere else: a script or Hook
+calling `parse_ids` still passes the parser itself. These are errors when the
+file loads:
+
+- a column dram-rules knows by name, such as `kegg_id`, because replacing its
+  parser would change what the built-in sheets report;
+- a column never searched for Gene IDs, such as `scaffold`;
+- two parsers for the same column;
+- a parser that doesn't return an expression giving a list of text per cell. It
+  is tried on an empty column, so it can read only the column it is given.
+
+A parser for a column the annotations don't have, or for the genome column, is
+skipped with a warning.
+
+dram-rules reads columns ending in `_EC` or `_acc` by that ending: every EC
+number written `EC:3.2.1.4`, or one accession without its version. Your parser
+replaces that. For one of DRAM's own columns, such as `kegg_EC`, that can also
+change what the built-in sheets report.
 
 ## Security
 

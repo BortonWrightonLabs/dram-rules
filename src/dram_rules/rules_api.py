@@ -1,10 +1,15 @@
-"""Public API for writing rule functions.
+"""Public API for writing rule functions, and for reading Gene IDs as dram-rules does.
 
 Built-in rule functions and user functions (loaded with ``--functions FILE``)
 are written the same way: a Python function decorated with ``@rule_function``,
 with a type hint on every parameter and on the return value. The hints decide
 how each rule argument is read and what the function may be used for. See
 docs/custom_rule_functions.md for a guide, and docs/rules_parser.md for the rule language.
+
+``parse_ids``, ``match_key`` and ``id_columns`` read Gene IDs from annotations
+without a rule, such as in a DRAM Hook; ``split_on`` and ``find_all`` build a
+parser for a column ``parse_ids`` doesn't know, and ``@id_parser`` in a
+``--functions`` file makes Refine use one.
 
 Example::
 
@@ -34,6 +39,8 @@ from typing import Any, Literal
 import numpy as np
 import polars as pl
 
+from dram_rules.definitions import SAMPLE_COLUMN_PREFIX
+
 __all__ = [
     "ArgKind",
     "Column",
@@ -48,8 +55,33 @@ __all__ = [
     "RuleFunctionError",
     "ValueKind",
     "default_functions",
+    "find_all",
+    "id_columns",
+    "id_parser",
+    "match_key",
+    "parse_ids",
     "rule_function",
+    "split_on",
 ]
+
+# An EC number, partial ("3.2.1.-") or preliminary ("4.2.2.n1") included.
+EC_DIGITS = r"\d+\.[\d\-]+\.[\d\-]+\.n?[\d\-]+"
+EC_NUMBER = rf"EC:{EC_DIGITS}"
+PFAM = r"PF\d{5}"
+
+# Annotation columns that never hold rule identifiers, so they are not searched,
+# and a `column@id` naming one is an error.
+NON_ID_ANNOTATION_COLUMNS = {
+    "query_id",
+    "genome",
+    "scaffold",
+    "gene_number",
+    "start_position",
+    "stop_position",
+    "strandedness",
+    "rank",
+    "heme_regulatory_motif_count",
+}
 
 
 class RuleError(Exception):
@@ -316,6 +348,65 @@ def rule_function(
     return decorate(fn) if fn is not None else decorate
 
 
+@dataclass(frozen=True, eq=False)
+class IdParser:
+    """A user's parser for one annotation column, from ``@id_parser``."""
+
+    column: str
+    fn: Callable[[str], pl.Expr]
+    source: str  # "file:line", for messages
+
+
+def id_parser(column: str):
+    """Make a Python function the parser of annotation column `column`.
+
+    Use as ``@id_parser("mydb_id")``. The function takes the column's name and
+    returns an expression giving a list of ids per cell (see `parse_ids`). It is
+    registered where `rule_function` registers, and returned unchanged.
+    """
+    # Where the column is named, not where the function is defined: every
+    # `split_on(...)` parser is defined on the same line of this file.
+    caller = inspect.currentframe().f_back
+    source = f"{caller.f_code.co_filename}:{caller.f_lineno}"
+    if not isinstance(column, str):
+        raise RuleFunctionError(
+            f'{source}: @id_parser needs the column it reads: @id_parser("mydb_id")'
+        )
+
+    def decorate(func: Callable[[str], pl.Expr]) -> Callable[[str], pl.Expr]:
+        _registering_into.get().add_parser(_build_id_parser(func, column, source))
+        return func
+
+    return decorate
+
+
+def _build_id_parser(
+    func: Callable[[str], pl.Expr], column: str, source: str
+) -> IdParser:
+    where = f"{source}: ID parser for '{column}'"
+    # Replacing a built-in parser would change the built-in sheets' results.
+    if column in ID_PARSERS:
+        raise RuleFunctionError(f"{where}: dram-rules already reads '{column}'")
+    if not id_columns([column]):
+        raise RuleFunctionError(f"{where}: that column is never searched for Gene IDs")
+    # Try it on an empty column, so a mistake names the parser, not a query plan.
+    try:
+        ids = func(column)
+        if not isinstance(ids, pl.Expr):
+            raise TypeError(f"must return a Polars expression, not {ids!r}")
+        empty = pl.DataFrame(schema={column: pl.String}).select(ids.alias(column))
+        if empty.schema[column] != pl.List(pl.String):
+            raise TypeError(
+                f"must give a list of text per cell, not {empty.schema[column]}"
+            )
+        # `implode()` and the like would give every gene the whole column's ids.
+        if empty.height:
+            raise ValueError("must give a list per cell, not one for the whole column")
+    except Exception as e:
+        raise RuleFunctionError(f"{where}: {e}") from e
+    return IdParser(column, func, source)
+
+
 def _source(func: Callable) -> str:
     try:
         file = inspect.getsourcefile(func) or "?"
@@ -425,10 +516,11 @@ def _param(p: inspect.Parameter, hint: Any, where: str) -> Param:
 
 
 class FunctionRegistry:
-    """The functions available to rules, by name."""
+    """The functions available to rules, by name, and users' ID parsers."""
 
     def __init__(self, functions: Iterable[RuleFunction] = ()):
         self._functions: dict[str, RuleFunction] = {}
+        self.parsers: dict[str, IdParser] = {}  # by annotation column
         for function in functions:
             self.add(function)
 
@@ -441,6 +533,22 @@ class FunctionRegistry:
                 f" defined at {existing.source}"
             )
         self._functions[function.name] = function
+
+    def add_parser(self, parser: IdParser) -> None:
+        existing = self.parsers.get(parser.column)
+        if existing is not None and existing.source != parser.source:
+            raise RuleFunctionError(
+                f"{parser.source}: column '{parser.column}' already has an ID"
+                f" parser, defined at {existing.source}"
+            )
+        self.parsers[parser.column] = parser
+
+    def update(self, other: FunctionRegistry) -> None:
+        """Add everything in `other`."""
+        for function in other:
+            self.add(function)
+        for parser in other.parsers.values():
+            self.add_parser(parser)
 
     def get(self, name: str) -> RuleFunction:
         try:
@@ -463,11 +571,10 @@ class FunctionRegistry:
         return len(self._functions)
 
     def with_files(self, paths: Iterable[str | Path]) -> FunctionRegistry:
-        """A copy of this registry with the functions from each Python file added."""
-        registry = FunctionRegistry(self)
-        for path in paths:
-            for function in load_functions_file(path):
-                registry.add(function)
+        """A copy of this registry with everything each Python file defines added."""
+        registry = FunctionRegistry()
+        for added in (self, *map(load_functions_file, paths)):
+            registry.update(added)
         return registry
 
 
@@ -482,7 +589,8 @@ _registering_into: ContextVar[FunctionRegistry] = ContextVar(
 
 
 def load_functions_file(path: str | Path) -> FunctionRegistry:
-    """Run a Python file and return the ``@rule_function`` functions it defines."""
+    """Run a Python file and return the ``@rule_function`` functions and
+    ``@id_parser`` parsers it defines."""
     path = Path(path)
     if not path.is_file():
         raise RuleFunctionError(f"Functions file not found: {path}")
@@ -499,6 +607,179 @@ def load_functions_file(path: str | Path) -> FunctionRegistry:
         raise RuleFunctionError(f"Error loading functions file {path}: {e}") from e
     finally:
         _registering_into.reset(token)
-    if not registry:
-        raise RuleFunctionError(f"No @rule_function functions found in {path}")
+    if not registry and not registry.parsers:
+        raise RuleFunctionError(
+            f"No @rule_function functions or @id_parser parsers found in {path}"
+        )
     return registry
+
+
+# ---------------------------------------------------------------------------
+# Parsing annotation columns into identifiers
+#
+# A parser takes a column name and returns an expression giving the list of
+# identifiers in each cell. Parsers only *find* the ids; case and "EC:" prefixes
+# are normalized once, later, by `match_key`, so "3.2.1.4", "EC:3.2.1.4" and
+# "ec:3.2.1.4" all match each other.
+# ---------------------------------------------------------------------------
+
+
+def _text(col: str) -> pl.Expr:
+    return pl.col(col).cast(pl.String)
+
+
+def split_on(sep: str):
+    """Parser for cells holding ids separated by `sep`, with or without spaces
+    around them: "K00001,K00002", or "fluoroquinolone antibiotic; tetracycline
+    antibiotic" as RGI writes it."""
+    return lambda col: (
+        _text(col).str.split(sep).list.eval(pl.element().str.strip_chars())
+    )
+
+
+def find_all(pattern: str):
+    """Parser whose ids are every match of the regex `pattern` in the cell.
+    Note: Polars returns the *whole* match and ignores capture groups."""
+    return lambda col: _text(col).str.extract_all(pattern)
+
+
+def aro_numbers(col: str) -> pl.Expr:
+    """CARD ARO numbers inside hit descriptions,
+    "gb|AAF86697.1|ARO:3001817|ACC-3 [Hafnia alvei]" -> ["3001817"]."""
+    return _text(col).str.extract_all(r"ARO:\d+").list.eval(pl.element().str.slice(4))
+
+
+def whole_cell(col: str) -> pl.Expr:
+    """Parser for cells that are a single id."""
+    return pl.concat_list(_text(col))
+
+
+def without_version(col: str) -> pl.Expr:
+    """Parser for a single accession, dropping its version: PF00001.23 -> PF00001."""
+    return pl.concat_list(_text(col).str.replace(r"\.\d+$", ""))
+
+
+def first_word_of_each(sep: str):
+    """Parser for "<id> <description>" entries separated by `sep`,
+    e.g. "M1 some desc, M2 other" -> ["M1", "M2"]."""
+    return lambda col: (
+        _text(col)
+        .str.split(sep)
+        .list.eval(pl.element().str.strip_chars().str.split(" ").list.first())
+    )
+
+
+def dbcan_ecs(col: str) -> pl.Expr:
+    """dbCAN sub EC numbers with hit counts, "3.2.1.4:4;3.2.1.-:1" -> ["3.2.1.4", "3.2.1.-"].
+    A lone "-" means no EC."""
+    return _text(col).replace("-", None).str.replace_all(r":\d+", "").str.split(";")
+
+
+def cazy_families(col: str) -> pl.Expr:
+    """dbCAN hits, each subfamily or model variant also giving its CAZy family,
+    so family rules count it: "GH13_26;GT2_Glycos_transf_2" ->
+    ["GH13_26", "GT2_Glycos_transf_2", "GH13", "GT2"]."""
+    ids = split_on(";")(col)
+    families = ids.list.eval(pl.element().str.extract(r"^([A-Za-z]+\d+)_", 1))
+    return pl.concat_list(ids, families.list.drop_nulls()).list.unique(
+        maintain_order=True
+    )
+
+
+def tcdb_ids(col: str) -> pl.Expr:
+    """TCDB hits "<TC number>-<accession>", each also giving its TC number and the
+    TC number's subfamily and family: "2.A.7.1.6-O31792" ->
+    ["2.A.7.1.6-O31792", "2.A.7.1.6", "2.A.7.1", "2.A.7"]."""
+    hit = _text(col).str.strip_chars()
+    levels = hit.str.extract(r"^(\d+\.[A-Z]\.\d+(?:\.\d+)*)", 1).str.split(".")
+    # Down to the family (class.subclass.family); "2.A" and "2" are too broad.
+    tc_numbers = [levels.list.head(n).list.join(".") for n in (5, 4, 3)]
+    return (
+        pl.concat_list(hit, *tc_numbers)
+        .list.drop_nulls()
+        .list.unique(maintain_order=True)
+    )
+
+
+def cazy_ecs(col: str) -> pl.Expr:
+    """EC numbers inside CAZy hit descriptions, written "(EC 3.2.1.4)" or "EC:3.2.1.4"."""
+    return _text(col).str.replace_all(r"EC\s+", "EC:").str.extract_all(r"EC:[\d.\-]+")
+
+
+# Known annotation columns and how to read them. Any other column is still
+# searched: see `parse_ids` for the fallbacks.
+ID_PARSERS = {
+    "camper_id": whole_cell,
+    "fegenie_id": whole_cell,
+    "sulfur_id": whole_cell,
+    "kegg_genes_id": whole_cell,
+    "kofam_genes_id": whole_cell,
+    "ko_id": split_on(","),
+    "kegg_id": split_on("/"),
+    "kofam_id": split_on("/"),
+    "peptidase_family": split_on(";"),
+    "merops_family": split_on(";"),
+    "dbcan_id": cazy_families,
+    "dbcan_sub_id": split_on(";"),
+    "dbcan_sub_substrate": split_on(";"),
+    "cazy_subfam_ec": find_all(EC_DIGITS),
+    "pfam_hits": find_all(PFAM),
+    "pfam_id": find_all(PFAM),
+    "cazy_hits": cazy_ecs,
+    "dbcan_sub_ec": dbcan_ecs,
+    "tcdb_id": tcdb_ids,
+    "methyl_id": first_word_of_each(","),
+    # CARD's MMseqs2 hits name the ARO number only inside the description.
+    "card_description": aro_numbers,
+    # RGI joins several values with "; ".
+    "rgi_amr_gene_family": split_on(";"),
+    "rgi_drug_class": split_on(";"),
+    "rgi_resistance_mechanism": split_on(";"),
+}
+
+# Fallbacks for columns not listed above, by name suffix, then for anything else.
+SUFFIX_PARSERS = {"_acc": without_version, "_EC": find_all(EC_NUMBER)}
+DEFAULT_PARSER = whole_cell
+
+
+def parse_ids(col: str, parser: Callable[[str], pl.Expr] | None = None) -> pl.Expr:
+    """Expression turning annotation column `col` into a list of the Gene IDs in
+    each cell, read as Refine reads them, or by `parser` when given. An empty
+    cell gives an empty list.
+
+    A parser takes a column name and returns an expression giving a list of ids
+    per cell, such as `split_on(";")`. It needn't handle empty cells.
+
+    Ids keep the annotations' spelling: compare them to other ids by `match_key`.
+    """
+    parser = (
+        parser
+        or ID_PARSERS.get(col)
+        or next(
+            (p for suffix, p in SUFFIX_PARSERS.items() if col.endswith(suffix)),
+            DEFAULT_PARSER,
+        )
+    )
+    ids = parser(col).list.eval(pl.element().filter(pl.element() != ""))
+    return ids.fill_null(pl.lit([], dtype=pl.List(pl.String)))
+
+
+def match_key(ids: pl.Expr) -> pl.Expr:
+    """Key for matching ids, equal for two ids that match: uppercase, without
+    "EC:" at the start or after a ";", so 3.2.1.4 matches EC:3.2.1.4."""
+    # ${1} keeps the separator, so GH107;EC:3.2.1.212 becomes GH107;3.2.1.212
+    # rather than GH1073.2.1.212.
+    return ids.str.to_uppercase().str.replace_all(r"(^|;)EC:", "${1}")
+
+
+def id_columns(columns: Iterable[str]) -> list[str]:
+    """The annotation columns Refine searches for Gene IDs: all but those known
+    never to hold any, such as positions and Sample Columns. The genome column
+    is left out only when it is named `genome`."""
+    return [
+        col
+        for col in columns
+        if col
+        and col not in NON_ID_ANNOTATION_COLUMNS
+        and not col.startswith(SAMPLE_COLUMN_PREFIX)
+    ]

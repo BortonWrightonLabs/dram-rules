@@ -157,7 +157,8 @@ def compile_sheets(
     "function_files",
     type=click.Path(exists=True, dir_okay=False),
     multiple=True,
-    help="Python file of extra rule functions. Can be given more than once.",
+    help="Python file of extra rule functions and ID parsers. Can be given more"
+    " than once.",
 )
 @click.option(
     "--custom_label_column",
