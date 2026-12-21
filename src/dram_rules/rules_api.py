@@ -43,15 +43,20 @@ import polars as pl
 from dram_rules.definitions import SAMPLE_COLUMN_PREFIX
 
 if typing.TYPE_CHECKING:
-    from dram_rules.rule_parser.rules import CompiledRules
+    from dram_rules.hits import Hits
+    from dram_rules.rule_parser.rules import CompiledRules, RuleResults
 
 
 def __getattr__(name: str):
     """Defer the compiler import because it uses the function types below."""
-    if name == "CompiledRules":
-        from dram_rules.rule_parser.rules import CompiledRules
+    if name in ("CompiledRules", "RuleResults"):
+        from dram_rules.rule_parser import rules
 
-        return CompiledRules
+        return getattr(rules, name)
+    if name == "Hits":
+        from dram_rules.hits import Hits
+
+        return Hits
     raise AttributeError(name)
 
 
@@ -63,6 +68,7 @@ __all__ = [
     "GeneSet",
     "GeneSetGenes",
     "Genes",
+    "Hits",
     "Op",
     "PerSample",
     "RowFilter",
@@ -70,6 +76,7 @@ __all__ = [
     "RuleError",
     "RuleFunction",
     "RuleFunctionError",
+    "RuleResults",
     "ValueKind",
     "default_functions",
     "find_all",

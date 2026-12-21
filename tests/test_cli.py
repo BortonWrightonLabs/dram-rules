@@ -305,6 +305,23 @@ def test_common_aliases_reach_a_sheet_not_labelled_name(tmp_path):
     assert value(read(out, "genome"), "present", label="Mcr", genome="bin2") is True
 
 
+def test_python_and_cli_agree_on_presence_and_abundance(tmp_path):
+    from dram_rules.rules_api import CompiledRules, Hits
+
+    out = run(tmp_path)
+    sheet = CompiledRules.from_rules(
+        tmp_path / "rules.tsv", common_rules_path=tmp_path / "common.tsv"
+    )
+    rows = pl.read_csv(tmp_path / "anno.tsv", separator="\t")
+    hits = Hits.load(rows, [sheet], mapping=tmp_path / "mapping.tsv")
+    for level in ("genome", "sample"):
+        result = hits.evaluate(sheet, level)
+        columns = [result.label, level, "present", result.abundance]
+        actual = result["G1"].select(columns).sort(columns[:2])
+        expected = read(out, level).select(columns).sort(columns[:2])
+        assert actual.equals(expected)
+
+
 # Labelled, aliased and grouped by columns the lookup doesn't know.
 CUSTOM_COLUMNS = """\
 my_label\tmy_alias\tmy_group\trule

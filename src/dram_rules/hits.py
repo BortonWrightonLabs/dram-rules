@@ -51,7 +51,7 @@ class Hits:
     @classmethod
     def load(
         cls,
-        annotations: Path,
+        annotations: str | Path | pl.DataFrame | pl.LazyFrame,
         sheets: Iterable[CompiledRules],
         *,
         fasta_column: str | None = None,
@@ -70,7 +70,11 @@ class Hits:
         named, and ValueError for annotations without a genome column, or a
         mapping file that matches neither genes nor genomes."""
         sheets = list(sheets)
-        genes = scan_tsv(annotations, infer_schema_length=10_000)
+        genes = (
+            annotations.lazy()
+            if isinstance(annotations, (pl.DataFrame, pl.LazyFrame))
+            else scan_tsv(annotations, infer_schema_length=10_000)
+        )
         names = genes.collect_schema().names()
         # A column the user named never falls back: a typo would quietly group by genome.
         candidates = (
