@@ -309,7 +309,8 @@ A column dram-rules doesn't know is read as one Gene ID per cell. When a
 column's cells hold several, such as a Hook's `amg_id` column holding
 `K00370;1.7.99.4`, name it and its separator with `--split_column amg_id=';'`
 (repeat the option for more columns), and `amg_id@K00370` matches it. Pick a
-separator no id in that column contains.
+separator no id in that column contains. For any other format, give the column
+[a parser of your own](custom_rule_functions.md#registering-a-parser).
 
 ## Expression Grammar
 

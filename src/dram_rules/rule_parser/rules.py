@@ -40,7 +40,6 @@ from dram_rules.rules_api import (
     id_columns,
     match_key,
     parse_ids,
-    split_on,
 )
 
 logger = logging.getLogger(__name__)
@@ -886,7 +885,8 @@ class CompiledRules:
         backups the sheet has (`definitions.py`), unless given; a given column
         the sheet lacks, or no Group column at all, is a RuleError.
         `functions` are the functions rules may call (default: the built-ins);
-        `function_files` are Python files of extra `@rule_function`s to add.
+        `function_files` are Python files of extra `@rule_function`s and
+        `@id_parser`s to add.
         """
         if functions is None:
             functions = builtin_functions()
@@ -1180,21 +1180,21 @@ def prepare_present_map_df(
     needed_features: set[str],
     additional_cols: list[str] | None = None,
     group_col: str | None = None,
-    split_columns: dict[str, str] | None = None,
+    parsers: Mapping[str, Callable[[str], pl.Expr]] | None = None,
 ):
     """Long table of (index cols, hit, additional cols): one row per gene and
     rule identifier it was annotated with, keeping only identifiers in
     `needed_features`. A `column@id` there keeps only `id`'s hits in that
     column (or computed column), matched to `column` regardless of case, as
-    `needed_features` are uppercase. A column in `split_columns` holds ids
-    separated by its separator, in place of how `parse_ids` reads it.
+    `needed_features` are uppercase. A column in `parsers` is read by its
+    parser there, as text, in place of how `parse_ids` reads it.
 
     Each annotation column becomes its own lazy branch (split into ids, then
     exploded), so columns are processed in parallel and never multiply each
     other's rows. Everything is collected once at the end.
     """
     additional_cols = additional_cols or []
-    split_columns = split_columns or {}
+    parsers = parsers or {}
     index_cols = [count_col, group_col] if group_col else [count_col]
     keep_cols = [*index_cols, *additional_cols]
     hit_col = "hit"
@@ -1207,19 +1207,17 @@ def prepare_present_map_df(
         if col not in hit_cols and col not in keep_cols
     ]
 
-    lf = df.lazy()
+    # A user's parser needn't know that a column of numeric ids loads as numbers.
+    lf = df.lazy().with_columns(
+        pl.col(col).cast(pl.String) for col in parsers if col in columns
+    )
 
     def hits_from(name: str, *cols: str) -> pl.LazyFrame:
         """Explode each column's ids; with several columns, pair every id of one
         with every id of the next. `_column` is `name`, uppercase."""
         out = lf.select(
             *keep_cols,
-            *(
-                parse_ids(
-                    col, split_on(split_columns[col]) if col in split_columns else None
-                ).alias(col)
-                for col in cols
-            ),
+            *(parse_ids(col, parsers.get(col)).alias(col) for col in cols),
         )
         for col in cols:
             out = out.explode(col, empty_as_null=True)

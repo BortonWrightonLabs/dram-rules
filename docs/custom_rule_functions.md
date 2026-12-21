@@ -79,6 +79,37 @@ nextflow run BortonWrightonLabs/DRAM -r dev ... \
 DRAM stages the files into the Refine task, so they work with Docker and
 Apptainer, and changing one reruns Refine with `-resume`.
 
+### Helper Functions
+
+Only functions decorated with `@rule_function` can be used in rules. Anything
+else in the file is ordinary Python, so share code between your functions with
+plain helper functions, constants and imports. A helper needs no type hints:
+
+```python
+import numpy as np
+
+from dram_rules.rules_api import GeneSet, PerSample, rule_function
+
+
+def _fraction_present(genes):
+    return genes.present.mean(axis=1)
+
+
+@rule_function
+def majority(genes: GeneSet) -> PerSample:
+    return _fraction_present(genes) > 0.5
+
+
+@rule_function
+def all_or_nothing(genes: GeneSet) -> PerSample:
+    return np.isin(_fraction_present(genes), [0, 1])
+```
+
+Keep helpers in the same file as the functions using them. A functions file
+can import installed packages, but not another file beside it (`import
+my_helpers` fails), and two files given with `--functions` don't see each
+other's helpers.
+
 ## How a Function Is Defined
 
 Decorate a function with `@rule_function`. Its Python name becomes the name
@@ -192,7 +223,8 @@ When the functions file loads:
 - the `filter_` prefix matches the `RowFilter` return hint;
 - no name clashes with a built-in function or another loaded function, and no
   function is named `not`;
-- the file defines at least one `@rule_function`.
+- the file defines at least one `@rule_function` or `@id_parser`;
+- its ID parsers are valid (see [Registering a Parser](#registering-a-parser)).
 
 Errors point to the file and line of the function:
 
@@ -319,7 +351,7 @@ from dram_rules.rules_api import find_all, parse_ids, split_on
 
 def accession_and_family(col):
     """ "FAM7.2|a protein" -> ["FAM7.2", "FAM7"]"""
-    accession = pl.col(col).str.split("|").list.first()
+    accession = pl.col(col).cast(pl.String).str.split("|").list.first()
     return pl.concat_list(accession, accession.str.replace(r"\.\d+$", ""))
 
 
@@ -339,13 +371,53 @@ gene_ids = annotations.select(
 
 - Always call your parser through `parse_ids`: it drops empty ids and turns an
   empty cell into an empty list, so your parser needn't.
+- Start your own parser with `pl.col(col).cast(pl.String)`, as above: a column
+  whose ids are all numbers loads as numbers, and `.str` fails on it.
 - Leave letter case and `EC:` alone: `match_key` handles both.
 - To let a rule naming a family match its members, give the family's id as well
   as the member's, as above.
 
-This changes only what your script reads. Refine reads a column with separators
-through `--split_column`; for any other format, have a Hook write the ids to a
-column of their own, one per cell or with a separator.
+This changes only what your script reads. To change what `dram-rules` reads,
+register the parser.
+
+### Registering a Parser
+
+To have your rules find the ids in a column dram-rules doesn't know, such as a
+custom database's, put its parser in a `--functions` file and decorate it with
+`@id_parser` and the column's name:
+
+```python
+import polars as pl
+
+from dram_rules.rules_api import id_parser
+
+
+@id_parser("famdb_id")
+def accession_and_family(col):
+    """ "FAM7.2|a protein" -> ["FAM7.2", "FAM7"]"""
+    accession = pl.col(col).cast(pl.String).str.split("|").list.first()
+    return pl.concat_list(accession, accession.str.replace(r"\.\d+$", ""))
+```
+
+Rules can now name `FAM7`, or `famdb_id@FAM7` to look in that column only. The
+file can hold rule functions too, or only parsers. For one parser on several
+columns, stack an `@id_parser` for each.
+
+If the ids are only joined by a separator, `--split_column famdb_id=';'` does it
+without a file. A column can have one or the other, not both.
+
+A parser applies to every sheet in that run and nowhere else: a script or Hook
+calling `parse_ids` still passes the parser itself. These are errors when the
+file loads:
+
+- a column dram-rules has its own parser for, such as `kegg_id`, because
+  replacing it would change what the built-in sheets report;
+- a column never searched for Gene IDs, such as `scaffold`;
+- two parsers for the same column;
+- a parser that doesn't return an expression giving a list of text per cell. It
+  is tried on an empty column, so it can read only the column it is given.
+
+A parser for a column the annotations don't have is skipped with a warning.
 
 ## Security
 

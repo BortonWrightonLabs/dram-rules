@@ -8,7 +8,8 @@ docs/custom_rule_functions.md for a guide, and docs/rules_parser.md for the rule
 
 ``parse_ids``, ``match_key`` and ``id_columns`` read Gene IDs from annotations
 without a rule, such as in a DRAM Hook; ``split_on`` and ``find_all`` build a
-parser for a column ``parse_ids`` doesn't know.
+parser for a column ``parse_ids`` doesn't know, and ``@id_parser`` in a
+``--functions`` file makes Refine use one.
 
 Example::
 
@@ -56,6 +57,7 @@ __all__ = [
     "default_functions",
     "find_all",
     "id_columns",
+    "id_parser",
     "match_key",
     "parse_ids",
     "rule_function",
@@ -346,6 +348,53 @@ def rule_function(
     return decorate(fn) if fn is not None else decorate
 
 
+@dataclass(frozen=True, eq=False)
+class IdParser:
+    """A user's parser for one annotation column, from ``@id_parser``."""
+
+    column: str
+    fn: Callable[[str], pl.Expr]
+    source: str  # "file:line", for messages
+
+
+def id_parser(column: str):
+    """Make a Python function the parser of annotation column `column`.
+
+    Use as ``@id_parser("mydb_id")``. The function takes the column's name and
+    returns an expression giving a list of ids per cell (see `parse_ids`). It is
+    registered where `rule_function` registers, and returned unchanged.
+    """
+
+    def decorate(func: Callable[[str], pl.Expr]) -> Callable[[str], pl.Expr]:
+        _registering_into.get().add_parser(_build_id_parser(func, column))
+        return func
+
+    return decorate
+
+
+def _build_id_parser(func: Callable[[str], pl.Expr], column: str) -> IdParser:
+    source = _source(func)
+    where = f"{source}: ID parser for '{column}'"
+    # Replacing a built-in parser would change the built-in sheets' results.
+    if column in ID_PARSERS:
+        raise RuleFunctionError(f"{where}: dram-rules already reads '{column}'")
+    if not id_columns([column]):
+        raise RuleFunctionError(f"{where}: that column is never searched for Gene IDs")
+    # Try it on an empty column, so a mistake names the parser, not a query plan.
+    try:
+        ids = func(column)
+        if not isinstance(ids, pl.Expr):
+            raise TypeError(f"must return a Polars expression, not {ids!r}")
+        empty = pl.DataFrame(schema={column: pl.String}).select(ids.alias(column))
+        if empty.schema[column] != pl.List(pl.String):
+            raise TypeError(
+                f"must give a list of text per cell, not {empty.schema[column]}"
+            )
+    except Exception as e:
+        raise RuleFunctionError(f"{where}: {e}") from e
+    return IdParser(column, func, source)
+
+
 def _source(func: Callable) -> str:
     try:
         file = inspect.getsourcefile(func) or "?"
@@ -455,10 +504,11 @@ def _param(p: inspect.Parameter, hint: Any, where: str) -> Param:
 
 
 class FunctionRegistry:
-    """The functions available to rules, by name."""
+    """The functions available to rules, by name, and users' ID parsers."""
 
     def __init__(self, functions: Iterable[RuleFunction] = ()):
         self._functions: dict[str, RuleFunction] = {}
+        self.parsers: dict[str, IdParser] = {}  # by annotation column
         for function in functions:
             self.add(function)
 
@@ -471,6 +521,22 @@ class FunctionRegistry:
                 f" defined at {existing.source}"
             )
         self._functions[function.name] = function
+
+    def add_parser(self, parser: IdParser) -> None:
+        existing = self.parsers.get(parser.column)
+        if existing is not None and existing.source != parser.source:
+            raise RuleFunctionError(
+                f"{parser.source}: column '{parser.column}' already has an ID"
+                f" parser, defined at {existing.source}"
+            )
+        self.parsers[parser.column] = parser
+
+    def update(self, other: FunctionRegistry) -> None:
+        """Add everything in `other`."""
+        for function in other:
+            self.add(function)
+        for parser in other.parsers.values():
+            self.add_parser(parser)
 
     def get(self, name: str) -> RuleFunction:
         try:
@@ -493,11 +559,10 @@ class FunctionRegistry:
         return len(self._functions)
 
     def with_files(self, paths: Iterable[str | Path]) -> FunctionRegistry:
-        """A copy of this registry with the functions from each Python file added."""
-        registry = FunctionRegistry(self)
-        for path in paths:
-            for function in load_functions_file(path):
-                registry.add(function)
+        """A copy of this registry with everything each Python file defines added."""
+        registry = FunctionRegistry()
+        for added in (self, *map(load_functions_file, paths)):
+            registry.update(added)
         return registry
 
 
@@ -512,7 +577,8 @@ _registering_into: ContextVar[FunctionRegistry] = ContextVar(
 
 
 def load_functions_file(path: str | Path) -> FunctionRegistry:
-    """Run a Python file and return the ``@rule_function`` functions it defines."""
+    """Run a Python file and return the ``@rule_function`` functions and
+    ``@id_parser`` parsers it defines."""
     path = Path(path)
     if not path.is_file():
         raise RuleFunctionError(f"Functions file not found: {path}")
@@ -529,8 +595,10 @@ def load_functions_file(path: str | Path) -> FunctionRegistry:
         raise RuleFunctionError(f"Error loading functions file {path}: {e}") from e
     finally:
         _registering_into.reset(token)
-    if not registry:
-        raise RuleFunctionError(f"No @rule_function functions found in {path}")
+    if not registry and not registry.parsers:
+        raise RuleFunctionError(
+            f"No @rule_function functions or @id_parser parsers found in {path}"
+        )
     return registry
 
 

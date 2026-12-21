@@ -24,7 +24,7 @@ from dram_rules.rule_parser.rules import (
     evaluate,
     prepare_present_map_df,
 )
-from dram_rules.rules_api import ID_PARSERS
+from dram_rules.rules_api import ID_PARSERS, FunctionRegistry, split_on
 
 logger = logging.getLogger(__name__)
 
@@ -64,7 +64,8 @@ class Hits:
         backups; `trna` is a tRNAscan file
         and `mapping` a mapping file of abundances per gene or per genome.
         `split_columns` maps an annotation column to the separator between the
-        ids in its cells, for a column whose cells hold several.
+        ids in its cells, for a column whose cells hold several. The sheets'
+        functions files can give a column a parser (`@id_parser`) instead.
         Raises FastaColumnError for annotations without the `fasta_column`
         named, and ValueError for annotations without a genome column, or a
         mapping file that matches neither genes nor genomes."""
@@ -89,6 +90,23 @@ class Hits:
             raise ValueError(
                 f"the annotations have no {', '.join(missing)} column to split"
             )
+        user_functions = FunctionRegistry()
+        for s in sheets:
+            user_functions.update(s.functions)
+        parsers = {}
+        for col, parser in user_functions.parsers.items():
+            if col in (split_columns or {}):
+                raise ValueError(
+                    f"{col} has both a separator to split by and an ID parser"
+                    f" ({parser.source}); give one"
+                )
+            if col not in names:
+                logger.warning(
+                    f"The annotations have no {col} column for the ID parser at"
+                    f" {parser.source}"
+                )
+            parsers[col] = parser.fn
+        parsers |= {col: split_on(sep) for col, sep in (split_columns or {}).items()}
         genes = genes.rename({column: "genome"}).with_columns(
             pl.col("genome").cast(pl.String)
         )
@@ -107,7 +125,7 @@ class Hits:
             group_col="genome",
             besthit_cols=list(ID_PARSERS),
             needed_features=needed,
-            split_columns=split_columns,
+            parsers=parsers,
         )
         trna_rows = read_trna(trna) if trna else None
         if trna_rows is not None:
