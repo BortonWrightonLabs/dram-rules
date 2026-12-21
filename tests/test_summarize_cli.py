@@ -9,7 +9,7 @@ from click.testing import CliRunner
 
 from dram_rules import make_summarize
 from dram_rules.cli import main
-from dram_rules.hits import Hits
+from dram_rules.rules_api import Hits
 
 # bin1 has two mcrA genes and a cyc2 gene; bin2 has one mcrA gene.
 ANNOTATIONS = """\

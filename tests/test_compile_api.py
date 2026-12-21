@@ -24,7 +24,11 @@ def test_compile_without_refinement_imports(tmp_path):
             "-c",
             """
 import sys
+from typing import get_type_hints
 from dram_rules.rules_api import CompiledRules
+
+assert get_type_hints(CompiledRules)
+assert "dram_rules.rule_parser.rules" not in sys.modules
 
 sheet = CompiledRules.from_rules(sys.argv[1])
 assert sheet.needed_features_raw == {"K00156"}

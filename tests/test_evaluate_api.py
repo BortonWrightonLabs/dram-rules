@@ -10,7 +10,7 @@ def test_sheet_types_are_public_exports():
 
     for cls in (CompiledRules, Hits, RuleResults):
         assert cls.__name__ in rules_api.__all__
-        assert getattr(rules_api, cls.__name__) is cls
+        assert cls.__module__ == rules_api.__name__
     assert not hasattr(rules_api, "NotAnExport")
 
 

@@ -14,13 +14,12 @@ import polars as pl
 from dram_rules.apps.heatmap import Dashboard, write_heatmaps
 from dram_rules.definitions import SUMMARIZE_DIR, TIER_COLUMN, VISUALIZE_DIR
 from dram_rules.heatmaps import META_LABEL, META_VALUE
-from dram_rules.hits import Hits
 from dram_rules.processing.process_annotations import (
     build_tax_edge_df_pl,
     build_taxonomy_df_pl,
     build_tree_pl,
 )
-from dram_rules.rule_parser.rules import CompiledRules, RuleResults
+from dram_rules.rules_api import CompiledRules, Hits, RuleResults
 
 logger = logging.getLogger(__name__)
 

@@ -2,7 +2,7 @@ import polars as pl
 import pytest
 
 from dram_rules.heatmaps import PRESENCE, View, heatmaps
-from dram_rules.rule_parser.rules import RuleResults
+from dram_rules.rules_api import RuleResults
 
 LINEAGE = "d__Bacteria;p__A;c__A;o__A;f__A;g__Gen;s__one"
 GROUP = pl.DataFrame(

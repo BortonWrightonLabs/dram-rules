@@ -7,9 +7,12 @@ import pytest
 from click.testing import CliRunner
 
 from dram_rules.cli import main
-from dram_rules.hits import Hits
-from dram_rules.rule_parser.rules import CompiledRules
-from dram_rules.rules_api import RuleFunctionError, default_functions
+from dram_rules.rules_api import (
+    CompiledRules,
+    Hits,
+    RuleFunctionError,
+    default_functions,
+)
 
 FAMILIES = """
     import polars as pl

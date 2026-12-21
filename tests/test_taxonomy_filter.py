@@ -14,7 +14,7 @@ from dram_rules.processing.process_annotations import (
     build_tax_edge_df_pl,
     build_tree_pl,
 )
-from dram_rules.rule_parser.rules import RuleResults
+from dram_rules.rules_api import RuleResults
 
 
 def results(groups: dict[str, pl.DataFrame]) -> RuleResults:
