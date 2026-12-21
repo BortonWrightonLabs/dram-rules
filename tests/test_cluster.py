@@ -6,7 +6,7 @@ from click.testing import CliRunner
 
 from dram_rules.cli import main
 from dram_rules.hits import Hits
-from dram_rules.rule_parser.rules import CompiledRules, RuleError
+from dram_rules.rules_api import CompiledRules, RuleError
 
 
 def compile_rule(rule, **kwargs):

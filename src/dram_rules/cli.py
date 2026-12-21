@@ -28,10 +28,7 @@ from dram_rules.make_summarize import (
     load_summarize_sheet,
     write_collection,
 )
-from dram_rules.rule_parser.rules import (
-    CompiledRules,
-    RuleError,
-)
+from dram_rules.rules_api import CompiledRules, RuleError
 
 TRAITS_SHEET = Path(__file__).parent / "data/traits_rules.tsv"
 # The built-in ecosystem sheets by --ecos name: every sheet in the folder.

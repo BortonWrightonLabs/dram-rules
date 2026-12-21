@@ -20,7 +20,7 @@ def test_registered_builtins_are_public_in_either_import_order(first):
 import sys
 import {first}
 from dram_rules import rules_api as api
-from dram_rules.rule_parser.rules import CompiledRules
+import dram_rules.rule_parser.rules
 from dram_rules.rules_api import cluster, Rows, GeneSetGenes, parse_ids
 
 assert "panel" not in sys.modules
