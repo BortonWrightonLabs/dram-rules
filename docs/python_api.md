@@ -80,7 +80,7 @@ requirements, missing-column warnings and Coverage restrictions apply as in Refi
 
 ## Use a named row filter before loading Hits
 
-Give a helper row an Alias and leave its name blank. A script can use that
+Enter the filter in `rule`, fill in `alias` and leave `name` blank. A script can use that
 Alias directly, even when no named Rule uses it. The example below applies
 the same filter to a frame and in a Rule.
 
@@ -116,3 +116,6 @@ that lacks an input. If the entire filter is unavailable, `row_filter` raises
 `RuleError` listing the missing columns, even under negation. Sheet evaluation
 warns and omits the affected Rule. Without `columns`, all branches remain
 and Polars reports missing referenced columns when resolving the expression.
+If a function declares a required column that its expression does not reference,
+pass `columns` explicitly. Otherwise `row_filter` raises `RuleError` because
+Polars cannot check that dependency.

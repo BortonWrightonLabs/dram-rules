@@ -105,3 +105,25 @@ def test_filter_needing_evaluated_arguments_cannot_run_standalone(tmp_path):
     sheet = compile_filter("filter_found(A)", function_files=[functions])
     with pytest.raises(RuleError, match="@eligible.*filter_found"):
         sheet.row_filter("eligible")
+
+
+def test_declared_only_column_must_be_checked_before_negation(tmp_path):
+    functions = tmp_path / "filters.py"
+    functions.write_text(
+        "import polars as pl\n"
+        "from dram_rules.rules_api import Column, RowFilter, rule_function\n"
+        "@rule_function(needs_columns=('active',))\n"
+        "def filter_skip(col: Column) -> RowFilter:\n"
+        "    return pl.col(col)\n"
+    )
+    sheet = compile_filter("not(filter_skip(skip))", function_files=[functions])
+    rows = pl.DataFrame({"skip": [False]})
+    with pytest.raises(RuleError, match="columns.*active"):
+        sheet.row_filter("eligible")
+    with pytest.raises(RuleError, match="active"):
+        sheet.row_filter("eligible", columns=rows.columns)
+    complete = rows.with_columns(active=True)
+    assert (
+        complete.filter(sheet.row_filter("eligible", columns=complete.columns)).height
+        == 1
+    )

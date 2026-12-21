@@ -919,17 +919,23 @@ class CompiledRules:
                 raise RuleError(
                     f"Alias '@{alias}' requires missing columns: {', '.join(sorted(missing))}"
                 )
+        required = set()
         for node in walk(expr):
             if isinstance(node, BoundCall):
                 fn = node.function
-                if fn.rows_param or any(
-                    p.kind.is_expression and p.kind is not ArgKind.ROW_FILTER
-                    for p in fn.params
-                ):
+                if fn.needs_evaluation_context:
                     raise RuleError(
                         f"Alias '@{alias}' needs sheet evaluation for {fn.name}()"
                     )
-        return Evaluator([], {}, "genome", None).row_filter(expr)
+                required.update(_call_columns(node))
+        mask = Evaluator([], {}, "genome", None).row_filter(expr)
+        if columns is None:
+            unchecked = required.difference(mask.meta.root_names())
+            if unchecked:
+                raise RuleError(
+                    f"Alias '@{alias}': pass columns to check {', '.join(sorted(unchecked))}"
+                )
+        return mask
 
     @property
     def reads_rows(self) -> bool:
