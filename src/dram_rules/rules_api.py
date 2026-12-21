@@ -531,7 +531,7 @@ def _param(p: inspect.Parameter, hint: Any, where: str) -> Param:
     kind = ArgKind.CHOICE
     if typing.get_origin(hint) in (typing.Union, types.UnionType):
         number, *words = typing.get_args(hint)
-        if number is int and len(words) == 1:
+        if number is int and len(words) == 1 and typing.get_origin(words[0]) is Literal:
             kind, hint = ArgKind.INT, words[0]
     if typing.get_origin(hint) is Literal:
         choices = typing.get_args(hint)

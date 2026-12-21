@@ -300,3 +300,19 @@ def test_visualize_writes_the_clustered_genes_beside_its_tables(tmp_path):
     genes = pl.read_csv(out / "near" / "df_genome_genes.tsv", separator="\t")
     assert genes["query_id"].to_list() == ["g1_0_1", "g1_0_2"]
     assert not (out / "plain" / "df_genome_genes.tsv").exists()
+
+
+@pytest.mark.parametrize("hint", ["int | str", "int | PerSample", "int | float"])
+def test_an_int_or_anything_but_words_is_not_a_supported_hint(tmp_path, hint):
+    functions = tmp_path / "functions.py"
+    functions.write_text(
+        f"""
+from dram_rules.rules_api import PerSample, rule_function
+
+@rule_function
+def odd(x: {hint}) -> PerSample:
+    return x
+"""
+    )
+    with pytest.raises(RuleError, match="unsupported type hint for 'x'"):
+        compile_rule("odd(3)", function_files=[functions])
