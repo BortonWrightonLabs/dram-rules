@@ -87,6 +87,8 @@ NON_ID_ANNOTATION_COLUMNS = {
     "query_id",
     "genome",
     "scaffold",
+    "contig",
+    "scaffold_length",
     "gene_number",
     "start_position",
     "stop_position",
