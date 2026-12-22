@@ -43,7 +43,17 @@ def test_match_key_differs_for_ids_that_do_not_match():
 
 
 def test_id_columns_are_the_columns_searched_for_gene_ids():
-    columns = ["query_id", "scaffold", "kegg_id", "mydb_id", "rank", "sample:s1", ""]
+    columns = [
+        "query_id",
+        "scaffold",
+        "contig",
+        "scaffold_length",
+        "kegg_id",
+        "mydb_id",
+        "rank",
+        "sample:s1",
+        "",
+    ]
     assert id_columns(columns) == ["kegg_id", "mydb_id"]
 
 

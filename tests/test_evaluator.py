@@ -300,6 +300,7 @@ def test_group_mixing_coverage_settings_is_an_error():
         ("rank@K1", "rank@K1 can never match: rank never holds Gene IDs"),
         ("at_least(1, (K1, genome@K1))", "genome never holds Gene IDs"),
         ("query_id@K1 | K2", "query_id never holds Gene IDs"),
+        ("contig@K1", "contig never holds Gene IDs"),
         ("kegg_id+rank@K1", "rank never holds Gene IDs"),
         ("genome@(K1 & K2)", "genome@(K1 & K2) can never match"),
         # Gene groups test one gene.
